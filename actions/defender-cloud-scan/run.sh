@@ -1,78 +1,141 @@
 #!/usr/bin/env bash
+# Defender for Cloud image scan: collect findings for one image digest,
+# then score them with the shared registry evaluator.
+# Inputs arrive as INPUT_* environment variables from action.yml.
+# Exit codes: 0 finished, 1 collector/evaluator error, 2 invalid input,
+# 3 enforce mode and the admission is not ALLOW.
 set -euo pipefail
 
-ROOT="$(cd "${GITHUB_ACTION_PATH}/../.." && pwd)"
-: "${INPUT_IMAGE:?Image must be specified}"
-: "${GITHUB_WORKSPACE:=$PWD}"
-: "${INPUT_SUBSCRIPTIONS:=}"
-: "${INPUT_VEX_PATH:=}"
-: "${INPUT_EXPOSURE:=unknown}"
-: "${INPUT_MODE:=shadow}"
-: "${INPUT_WAIT_MINUTES:=10}"
-: "${INPUT_ALLOW_EMPTY:=false}"
-: "${INPUT_FILE:=}"
-: "${INPUT_INTEL_FILE:=}"
-: "${REPORT_DIR:=security-reports/defender}"
+# This repository's root (the action lives in actions/defender-cloud-scan/).
+ACTION_REPO_ROOT="$(cd "${GITHUB_ACTION_PATH}/../.." && pwd)"
+# The caller's checkout; relative paths in inputs are resolved against it.
+CALLER_WORKSPACE="${GITHUB_WORKSPACE:-$PWD}"
 
-if [[ "$INPUT_MODE" != shadow && "$INPUT_MODE" != enforce ]]; then
-  echo "ERROR: mode must be shadow or enforce" >&2; exit 2
-fi
-if [[ "$INPUT_EXPOSURE" != public && "$INPUT_EXPOSURE" != internal && "$INPUT_EXPOSURE" != unknown ]]; then
-  echo "ERROR: exposure must be public, internal, or unknown" >&2; exit 2
-fi
-if [[ "$INPUT_ALLOW_EMPTY" != true && "$INPUT_ALLOW_EMPTY" != false ]]; then
-  echo "ERROR: allow-empty-result must be true or false" >&2; exit 2
-fi
-if ! [[ "$INPUT_WAIT_MINUTES" =~ ^[0-9]+$ ]] || (( INPUT_WAIT_MINUTES > 120 )); then
-  echo "ERROR: wait-minutes must be a whole number from 0 to 120" >&2; exit 2
-fi
-if [[ ! "$INPUT_IMAGE" =~ @sha256:[0-9a-f]{64}$ ]]; then
-  echo "ERROR: image must be pinned by digest (<registry>/<repository>@sha256:<64 hex>)" >&2; exit 2
-fi
+IMAGE="${INPUT_IMAGE:?Image must be specified}"
+SUBSCRIPTION_IDS="${INPUT_SUBSCRIPTIONS:-}"
+VEX_PATH="${INPUT_VEX_PATH:-}"
+EXPOSURE="${INPUT_EXPOSURE:-unknown}"
+MODE="${INPUT_MODE:-shadow}"
+WAIT_MINUTES="${INPUT_WAIT_MINUTES:-10}"
+ALLOW_EMPTY_RESULT="${INPUT_ALLOW_EMPTY:-false}"
+OFFLINE_FINDINGS_FILE="${INPUT_FILE:-}"
+INTEL_FILE="${INPUT_INTEL_FILE:-}"
+REPORT_DIR="${REPORT_DIR:-security-reports/defender}"
 
-abs() { if [[ "$1" = /* ]]; then echo "$1"; else echo "$GITHUB_WORKSPACE/$1"; fi; }
-REPORT_DIR="$(abs "$REPORT_DIR")"
-mkdir -p "$REPORT_DIR"
+# Set by build_collect_args / build_assess_args.
+COLLECT_ARGS=()
+ASSESS_ARGS=()
 
-COLLECT_ARGS=(--image "$INPUT_IMAGE" --wait-minutes "$INPUT_WAIT_MINUTES" --output "$REPORT_DIR/defender-findings.json")
-if [[ -n "$INPUT_FILE" ]]; then
-  COLLECT_ARGS+=(--input "$(abs "$INPUT_FILE")")
-else
-  if [[ -z "$INPUT_SUBSCRIPTIONS" ]]; then
-    echo "ERROR: subscription-ids is required unless input-file is set" >&2; exit 2
+fail_input() {
+  local message="$1"
+  echo "ERROR: $message" >&2
+  exit 2
+}
+
+# Action inputs are paths in the caller's checkout unless they are absolute.
+path_in_caller_workspace() {
+  local input_path="$1"
+  if [[ "$input_path" == /* ]]; then
+    echo "$input_path"
+  else
+    echo "$CALLER_WORKSPACE/$input_path"
   fi
-  command -v az >/dev/null || { echo "ERROR: Azure CLI (az) not found on the runner" >&2; exit 2; }
-  COLLECT_ARGS+=(--subscriptions "$INPUT_SUBSCRIPTIONS")
-fi
-[[ "$INPUT_ALLOW_EMPTY" == true ]] && COLLECT_ARGS+=(--allow-empty)
+}
 
-ASSESS_ARGS=(--findings "$REPORT_DIR/defender-findings.json" --image "$INPUT_IMAGE"
-  --exposure "$INPUT_EXPOSURE" --policy-dir "$ROOT/policy"
-  --title "Defender for Cloud Image Assessment"
-  --intel-output "$REPORT_DIR/intelligence.json"
-  --output "$REPORT_DIR/decision.json" --markdown "$REPORT_DIR/report.md")
-if [[ -n "$INPUT_VEX_PATH" ]]; then
-  # Fail closed on invalid VEX (sanity check only, not a security approval).
-  ASSESS_ARGS+=(--vex "$(abs "$INPUT_VEX_PATH")")
-fi
-[[ -n "$INPUT_INTEL_FILE" ]] && ASSESS_ARGS+=(--intel "$(abs "$INPUT_INTEL_FILE")")
+validate_inputs() {
+  if [[ "$MODE" != shadow && "$MODE" != enforce ]]; then
+    fail_input "mode must be shadow or enforce"
+  fi
+  if [[ "$EXPOSURE" != public && "$EXPOSURE" != internal && "$EXPOSURE" != unknown ]]; then
+    fail_input "exposure must be public, internal, or unknown"
+  fi
+  if [[ "$ALLOW_EMPTY_RESULT" != true && "$ALLOW_EMPTY_RESULT" != false ]]; then
+    fail_input "allow-empty-result must be true or false"
+  fi
+  if [[ ! "$WAIT_MINUTES" =~ ^[0-9]+$ ]] || (( WAIT_MINUTES > 120 )); then
+    fail_input "wait-minutes must be a whole number from 0 to 120"
+  fi
+  if [[ ! "$IMAGE" =~ @sha256:[0-9a-f]{64}$ ]]; then
+    fail_input "image must be pinned by digest (<registry>/<repository>@sha256:<64 hex>)"
+  fi
+}
 
-# A Resource Graph, KEV or VEX failure fails this action even in shadow mode.
-python3 "$ROOT/scripts/defender_image_findings.py" "${COLLECT_ARGS[@]}"
-DECISION=$(python3 "$ROOT/scripts/registry_assess.py" "${ASSESS_ARGS[@]}")
-echo "Admission decision: $DECISION (mode=$INPUT_MODE)"
+# Arguments for defender_image_findings.py: saved test data, or live Azure.
+build_collect_args() {
+  local findings_json="$1"
+  COLLECT_ARGS=(--image "$IMAGE" --wait-minutes "$WAIT_MINUTES" --output "$findings_json")
+  if [[ -n "$OFFLINE_FINDINGS_FILE" ]]; then
+    COLLECT_ARGS+=(--input "$(path_in_caller_workspace "$OFFLINE_FINDINGS_FILE")")
+  else
+    if [[ -z "$SUBSCRIPTION_IDS" ]]; then
+      fail_input "subscription-ids is required unless input-file is set"
+    fi
+    if ! command -v az >/dev/null; then
+      fail_input "Azure CLI (az) not found on the runner"
+    fi
+    COLLECT_ARGS+=(--subscriptions "$SUBSCRIPTION_IDS")
+  fi
+  if [[ "$ALLOW_EMPTY_RESULT" == true ]]; then
+    COLLECT_ARGS+=(--allow-empty)
+  fi
+}
 
-if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-  {
-    echo "admission=$DECISION"
-    echo "report_json=$REPORT_DIR/decision.json"
-    echo "report_markdown=$REPORT_DIR/report.md"
-  } >> "$GITHUB_OUTPUT"
-fi
-if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  cat "$REPORT_DIR/report.md" >> "$GITHUB_STEP_SUMMARY"
-fi
-if [[ "$INPUT_MODE" == enforce && "$DECISION" != ALLOW ]]; then
-  echo "ERROR: release not permitted by policy: $DECISION" >&2
-  exit 3
-fi
+# Arguments for registry_assess.py (enrich, score and decide).
+build_assess_args() {
+  local findings_json="$1"
+  ASSESS_ARGS=(
+    --findings "$findings_json"
+    --image "$IMAGE"
+    --exposure "$EXPOSURE"
+    --policy-dir "$ACTION_REPO_ROOT/policy"
+    --title "Defender for Cloud Image Assessment"
+    --intel-output "$REPORT_DIR/intelligence.json"
+    --output "$REPORT_DIR/decision.json"
+    --markdown "$REPORT_DIR/report.md"
+  )
+  if [[ -n "$VEX_PATH" ]]; then
+    # Invalid VEX fails the action (sanity check only, not a security approval).
+    ASSESS_ARGS+=(--vex "$(path_in_caller_workspace "$VEX_PATH")")
+  fi
+  if [[ -n "$INTEL_FILE" ]]; then
+    ASSESS_ARGS+=(--intel "$(path_in_caller_workspace "$INTEL_FILE")")
+  fi
+}
+
+# Job outputs, job summary, and exit 3 when enforce mode does not ALLOW.
+publish_results() {
+  local admission="$1"
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    {
+      echo "admission=$admission"
+      echo "report_json=$REPORT_DIR/decision.json"
+      echo "report_markdown=$REPORT_DIR/report.md"
+    } >> "$GITHUB_OUTPUT"
+  fi
+  if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+    cat "$REPORT_DIR/report.md" >> "$GITHUB_STEP_SUMMARY"
+  fi
+  if [[ "$MODE" == enforce && "$admission" != ALLOW ]]; then
+    echo "ERROR: release not permitted by policy: $admission" >&2
+    exit 3
+  fi
+}
+
+main() {
+  validate_inputs
+  REPORT_DIR="$(path_in_caller_workspace "$REPORT_DIR")"
+  mkdir -p "$REPORT_DIR"
+  local findings_json="$REPORT_DIR/defender-findings.json"
+  build_collect_args "$findings_json"
+  build_assess_args "$findings_json"
+
+  # A Resource Graph, KEV or VEX failure fails this action even in shadow mode.
+  python3 "$ACTION_REPO_ROOT/scripts/defender_image_findings.py" "${COLLECT_ARGS[@]}"
+  local admission
+  admission=$(python3 "$ACTION_REPO_ROOT/scripts/registry_assess.py" "${ASSESS_ARGS[@]}")
+  echo "Admission decision: $admission (mode=$MODE)"
+
+  publish_results "$admission"
+}
+
+main "$@"
