@@ -11,8 +11,8 @@ import defender_image_findings as dif
 import registry_assess as ra
 
 FIX = ROOT / "tests/fixtures/registry"
-DIGEST = "sha256:" + "4f1c" * 16
-IMAGE = "synthacr.azurecr.io/payments-api@" + DIGEST
+DIGEST = "sha256:" + "0" * 63 + "1"  # obviously fake test digest
+IMAGE = "example.azurecr.io/test-image@" + DIGEST
 SUB = "11111111-1111-1111-1111-111111111111"
 
 
@@ -100,7 +100,7 @@ class DefenderImageFindingsTests(unittest.TestCase):
 
     def test_end_to_end_fixture_blocks_with_vex_and_dedup(self):
         intel = json.loads((FIX / "intel.json").read_text())
-        vex = json.loads((FIX / "payments-api.openvex.json").read_text())
+        vex = json.loads((FIX / "test-image.openvex.json").read_text())
         report = ra.evaluate(self.offline(), IMAGE, "public", intel, vex, ROOT / "policy")
         self.assertEqual(report["admission"], "BLOCK")
         self.assertEqual(report["vex_suppressed_count"], 1)

@@ -1,6 +1,6 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "https://example.invalid/vex/payments-api-synthetic",
+  "@id": "https://example.invalid/vex/test-image",
   "author": "synthetic-test",
   "timestamp": "2026-12-03T00:00:00Z",
   "version": 1,
@@ -11,7 +11,7 @@
       },
       "products": [
         {
-          "@id": "pkg:oci/payments-api@sha256%3A4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c"
+          "@id": "pkg:oci/test-image@sha256%3A0000000000000000000000000000000000000000000000000000000000000001"
         }
       ],
       "status": "not_affected",
