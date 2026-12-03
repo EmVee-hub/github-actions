@@ -83,6 +83,26 @@ original BOD-led behavior and removes the experimental 5%/10% probability policy
 - CISA SSVC lookup failures (network errors or invalid payload) produce `REVIEW_REQUIRED`, not a silent fallback. No assessment / 404 uses the documented defaults. VEX attestation verification, exposure inventory and production digest promotion remain gaps before enforcement.
 - A `3DF` finding requires incident/forensic follow-up. A blocked CI candidate alone is not proof of existing compromise.
 
+## Action: `actions/running-image-scan`
+
+Scheduled check of **every image running in an AKS or EKS cluster**, with
+the same scanner, VEX file and policy as the CI gate. It lists running image
+digests with `kubectl`, logs in to ACR / ECR, runs Grype on each image with
+your OpenVEX file, and reports the worst result. See
+[docs/running-image-scan.md](docs/running-image-scan.md).
+
+```yaml
+- uses: EmVee-hub/github-actions/actions/running-image-scan@<reviewed-sha>
+  with:
+    platform: aks            # or eks (with region)
+    cluster: my-cluster
+    resource-group: rg-my-cluster
+    subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    vex-path: vex/openvex.json
+    mode: shadow
+    grype-binary: ${{ steps.grype.outputs.cmd }}
+```
+
 ## CISA Vulnrichment
 
 The action queries `https://cveawg.mitre.org/api/cve/<CVE-ID>` for each unique CVE in unsuppressed Grype matches. It reads SSVC metrics **only** from the CISA-ADP provider (short name and the published CISA ADP organisation ID). Extracted values and source timestamps are recorded in `security-reports/vulnrichment.json`.

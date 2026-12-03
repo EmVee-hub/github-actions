@@ -1,0 +1,246 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "metadata": {
+        "name": "test-image-7d9f-a",
+        "namespace": "shop",
+        "uid": "uid-test-image-7d9f-a"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "app",
+            "image": "example.azurecr.io/test-image:latest"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "app",
+            "image": "example.azurecr.io/test-image:latest",
+            "imageID": "example.azurecr.io/test-image@sha256:0000000000000000000000000000000000000000000000000000000000000001",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-03T06:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "test-image-7d9f-b",
+        "namespace": "shop",
+        "uid": "uid-test-image-7d9f-b"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "app",
+            "image": "example.azurecr.io/test-image:latest"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "app",
+            "image": "example.azurecr.io/test-image:latest",
+            "imageID": "example.azurecr.io/test-image@sha256:0000000000000000000000000000000000000000000000000000000000000001",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-03T06:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "test-worker-5c8b",
+        "namespace": "jobs",
+        "uid": "uid-test-worker-5c8b"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "worker",
+            "image": "example.azurecr.io/test-worker:latest"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "worker",
+            "image": "example.azurecr.io/test-worker:latest",
+            "imageID": "example.azurecr.io/test-worker@sha256:0000000000000000000000000000000000000000000000000000000000000002",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-03T06:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "test-api-6f4d",
+        "namespace": "shop",
+        "uid": "uid-test-api-6f4d"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "api",
+            "image": "example.azurecr.io/test-api:latest"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "api",
+            "image": "example.azurecr.io/test-api:latest",
+            "imageID": "example.azurecr.io/test-api@sha256:0000000000000000000000000000000000000000000000000000000000000003",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-03T06:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "test-sidecar-x",
+        "namespace": "monitoring",
+        "uid": "uid-test-sidecar-x"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "exporter",
+            "image": "docker.io/library/test-sidecar:1.0"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "exporter",
+            "image": "docker.io/library/test-sidecar:1.0",
+            "imageID": "docker.io/library/test-sidecar@sha256:0000000000000000000000000000000000000000000000000000000000000004",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-03T06:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "azure-cns-test",
+        "namespace": "kube-system",
+        "uid": "uid-azure-cns-test"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "cns",
+            "image": "mcr.microsoft.com/containernetworking/azure-cns:v1.6.0"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "cns",
+            "image": "mcr.microsoft.com/containernetworking/azure-cns:v1.6.0",
+            "imageID": "mcr.microsoft.com/containernetworking/azure-cns@sha256:0000000000000000000000000000000000000000000000000000000000000007",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-03T06:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "test-debug-1",
+        "namespace": "tools",
+        "uid": "uid-test-debug-1"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "shell",
+            "image": "example.azurecr.io/test-debug:latest"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "shell",
+            "image": "example.azurecr.io/test-debug:latest",
+            "imageID": "containerd://sha256:0000000000000000000000000000000000000000000000000000000000000008",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-03T06:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "test-migrate-done",
+        "namespace": "shop",
+        "uid": "uid-test-migrate-done"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "migrate",
+            "image": "example.azurecr.io/test-migrate:latest"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Succeeded",
+        "containerStatuses": [
+          {
+            "name": "migrate",
+            "image": "example.azurecr.io/test-migrate:latest",
+            "imageID": "example.azurecr.io/test-migrate@sha256:0000000000000000000000000000000000000000000000000000000000000009",
+            "state": {
+              "terminated": {
+                "exitCode": 0
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

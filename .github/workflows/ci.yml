@@ -43,3 +43,109 @@ jobs:
         run: python3 -m compileall -q scripts tests
       - name: Run policy, Inspector, Defender, AKS/EKS runtime and VEX tests
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+  running-image-scan-action:
+    name: Running image scan action (offline, fake Grype)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      FIXTURES: tests/fixtures/running-images
+      TEST_SUBSCRIPTION: 11111111-1111-1111-1111-111111111111
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: AKS with a vulnerable image (shadow)
+        id: aks
+        uses: ./actions/running-image-scan
+        with:
+          platform: aks
+          cluster: test-cluster
+          resource-group: rg-test
+          subscription-id: ${{ env.TEST_SUBSCRIPTION }}
+          vex-path: ${{ env.FIXTURES }}/openvex.json
+          exposure: public
+          grype-binary: ${{ github.workspace }}/tests/fixtures/running-images/fake-grype.sh
+          pods-file: ${{ env.FIXTURES }}/aks-pods.json
+          vulnrichment-file: ${{ env.FIXTURES }}/vulnrichment.json
+          report-directory: security-reports/aks
+      - name: Expect BLOCK for 5 AKS images
+        env:
+          ADMISSION: ${{ steps.aks.outputs.admission }}
+          IMAGE_COUNT: ${{ steps.aks.outputs.image-count }}
+        run: |
+          test "$ADMISSION" = BLOCK
+          test "$IMAGE_COUNT" = 5
+          grep -q 'REVIEW_REQUIRED (scan failed)' security-reports/aks/summary.md
+          grep -q 'tools/test-debug-1/shell' security-reports/aks/summary.md
+
+      - name: EKS with a vulnerable image (shadow)
+        id: eks
+        uses: ./actions/running-image-scan
+        with:
+          platform: eks
+          cluster: test-cluster
+          region: eu-west-1
+          vex-path: ${{ env.FIXTURES }}/openvex.json
+          exposure: public
+          grype-binary: ${{ github.workspace }}/tests/fixtures/running-images/fake-grype.sh
+          pods-file: ${{ env.FIXTURES }}/eks-pods.json
+          vulnrichment-file: ${{ env.FIXTURES }}/vulnrichment.json
+          report-directory: security-reports/eks
+      - name: Expect BLOCK for 7 EKS images
+        env:
+          ADMISSION: ${{ steps.eks.outputs.admission }}
+          IMAGE_COUNT: ${{ steps.eks.outputs.image-count }}
+        run: |
+          test "$ADMISSION" = BLOCK
+          test "$IMAGE_COUNT" = 7
+
+      - name: Clean cluster (enforce)
+        id: clean
+        uses: ./actions/running-image-scan
+        with:
+          platform: aks
+          cluster: test-cluster
+          resource-group: rg-test
+          subscription-id: ${{ env.TEST_SUBSCRIPTION }}
+          vex-path: ${{ env.FIXTURES }}/openvex.json
+          exposure: public
+          mode: enforce
+          grype-binary: ${{ github.workspace }}/tests/fixtures/running-images/fake-grype.sh
+          pods-file: ${{ env.FIXTURES }}/clean-pods.json
+          vulnrichment-file: ${{ env.FIXTURES }}/vulnrichment.json
+          report-directory: security-reports/clean
+      - name: Expect ALLOW for the clean cluster
+        env:
+          ADMISSION: ${{ steps.clean.outputs.admission }}
+        run: test "$ADMISSION" = ALLOW
+
+      - name: Vulnerable cluster (enforce) must fail
+        id: enforce
+        continue-on-error: true
+        uses: ./actions/running-image-scan
+        with:
+          platform: aks
+          cluster: test-cluster
+          resource-group: rg-test
+          subscription-id: ${{ env.TEST_SUBSCRIPTION }}
+          vex-path: ${{ env.FIXTURES }}/openvex.json
+          exposure: public
+          mode: enforce
+          grype-binary: ${{ github.workspace }}/tests/fixtures/running-images/fake-grype.sh
+          pods-file: ${{ env.FIXTURES }}/aks-pods.json
+          vulnrichment-file: ${{ env.FIXTURES }}/vulnrichment.json
+          report-directory: security-reports/enforce
+      - name: Expect the enforce step to have failed
+        env:
+          OUTCOME: ${{ steps.enforce.outcome }}
+        run: test "$OUTCOME" = failure
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: running-image-scan-reports
+          path: security-reports/
