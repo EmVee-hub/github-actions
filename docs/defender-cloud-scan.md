@@ -6,6 +6,8 @@ BOD 26-04 + EPSS policy and the same ALLOW / BLOCK / REVIEW_REQUIRED gate as
 `actions/grype-policy-scan`. It is a separate action: it does not run or
 merge with Grype.
 
+Function call graph and every resource it uses: [registry-scan-call-graph.md](registry-scan-call-graph.md).
+
 ## Usage
 
 ```yaml
