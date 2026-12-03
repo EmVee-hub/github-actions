@@ -85,6 +85,7 @@ not clean.
 
 See [Defender for Cloud scan action](docs/defender-cloud-scan.md) for inputs,
 RBAC, the 2026 data model and the open field-path checks.
+[Call graph and resources](docs/registry-scan-call-graph.md) shows the function calls, services and permissions.
 
 ## CISA Vulnrichment
 
