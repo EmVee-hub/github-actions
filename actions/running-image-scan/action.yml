@@ -1,0 +1,93 @@
+name: Running image scan (Grype + VEX + BOD/EPSS)
+description: >-
+  Lists every container image running in an AKS or EKS cluster, scans each
+  one with Grype and the project OpenVEX, and scores it with the same CISA
+  BOD 26-04 + EPSS policy as grype-policy-scan. The worst image decides.
+inputs:
+  platform:
+    description: aks or eks
+    required: true
+  cluster:
+    description: Cluster name
+    required: true
+  resource-group:
+    description: AKS only. Resource group of the cluster.
+    required: false
+    default: ''
+  subscription-id:
+    description: AKS only. Subscription of the cluster.
+    required: false
+    default: ''
+  region:
+    description: EKS only. Region of the cluster.
+    required: false
+    default: ''
+  exclude-namespaces:
+    description: Comma-separated namespaces to skip, e.g. kube-system
+    required: false
+    default: ''
+  vex-path:
+    description: Path to the OpenVEX file that applies to every scanned image
+    required: true
+  exposure:
+    description: 'public, internal or unknown, for every image (unknown is scored as public)'
+    required: false
+    default: unknown
+  mode:
+    description: 'shadow reports only; enforce fails the step unless the result is ALLOW'
+    required: false
+    default: shadow
+  grype-binary:
+    description: Grype executable (e.g. the output of anchore/scan-action/download-grype)
+    required: false
+    default: grype
+  grype-version:
+    description: Required Grype version
+    required: false
+    default: '0.122.1'
+  report-directory:
+    description: Where to write the reports
+    required: false
+    default: security-reports/running-images
+  pods-file:
+    description: 'Testing only: saved kubectl get pods -A -o json; skips cluster access and registry login'
+    required: false
+    default: ''
+  vulnrichment-file:
+    description: 'Testing only: saved CISA-ADP SSVC lookup instead of calling CVE Services'
+    required: false
+    default: ''
+outputs:
+  admission:
+    description: ALLOW, BLOCK or REVIEW_REQUIRED (the worst image)
+    value: ${{ steps.scan.outputs.admission }}
+  image-count:
+    description: Number of running images scanned
+    value: ${{ steps.scan.outputs.image_count }}
+  report-json:
+    description: Path to the combined decision report
+    value: ${{ steps.scan.outputs.report_json }}
+  report-markdown:
+    description: Path to the full Markdown report
+    value: ${{ steps.scan.outputs.report_markdown }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        INPUT_PLATFORM: ${{ inputs.platform }}
+        INPUT_CLUSTER: ${{ inputs.cluster }}
+        INPUT_RESOURCE_GROUP: ${{ inputs.resource-group }}
+        INPUT_SUBSCRIPTION_ID: ${{ inputs.subscription-id }}
+        INPUT_REGION: ${{ inputs.region }}
+        INPUT_EXCLUDE_NAMESPACES: ${{ inputs.exclude-namespaces }}
+        INPUT_VEX_PATH: ${{ inputs.vex-path }}
+        INPUT_EXPOSURE: ${{ inputs.exposure }}
+        INPUT_MODE: ${{ inputs.mode }}
+        GRYPE_BIN: ${{ inputs.grype-binary }}
+        INPUT_GRYPE_VERSION: ${{ inputs.grype-version }}
+        REPORT_DIR: ${{ inputs.report-directory }}
+        INPUT_PODS_FILE: ${{ inputs.pods-file }}
+        INPUT_VULNRICHMENT_FILE: ${{ inputs.vulnrichment-file }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"
