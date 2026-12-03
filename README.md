@@ -7,7 +7,7 @@ and Azure Defender / AWS Inspector evidence-collection PoC code with independent
 
 Prerequisites in the calling job:
 
-- Linux runner with Python 3.10+, Docker (or another Grype-supported image source) and Grype CLI.
+- Linux runner with Python 3.10+, Docker (or another Grype-supported image source) and Grype CLI **v0.122.1** (see `grype-version`).
 - Source and `vex/openvex.json` checked out.
 - The candidate image built locally in the same job.
 - Network access to refresh Grype's vulnerability DB and to query public CVE Services (`cveawg.mitre.org`).
@@ -22,9 +22,27 @@ Parameters:
 | `exposure` | `public` / `internal` / `unknown` | `unknown` => public |
 | `mode` | `shadow` / `enforce` | `shadow` |
 | `grype-binary` | Grype CLI path | `grype` |
+| `grype-version` | Exact Grype version required; scan fails on mismatch | `0.122.1` |
 | `report-directory` | Reports destination | `security-reports` |
 
 Outputs: `admission` (`ALLOW`, `BLOCK`, `REVIEW_REQUIRED`), `report-json`, `report-markdown`.
+
+Example caller steps (pin both actions to reviewed commit SHAs):
+
+```yaml
+- name: Install Grype
+  id: grype
+  uses: anchore/scan-action/download-grype@<reviewed-sha>
+  with:
+    grype-version: v0.122.1
+
+- name: Scan and evaluate policy
+  uses: EmVee-hub/github-actions/actions/grype-policy-scan@<reviewed-sha>
+  with:
+    image: my-app:ci-${{ github.sha }}
+    vex-path: vex/openvex.json
+    grype-binary: ${{ steps.grype.outputs.cmd }}
+```
 
 ### What the action does
 
@@ -121,7 +139,7 @@ python3 scripts/evaluate.py \
 ## Next steps before enforcement
 
 1. Pin the caller to the reviewed commit SHA of `EmVee-hub/github-actions`.
-2. Pin Anchore's Grype downloader action by its audited immutable SHA, and pin Grype itself.
+2. Pin Anchore's Grype downloader action by its audited immutable SHA. Grype itself is pinned: the action requires `grype-version` (default `0.122.1`) and callers should install it with `download-grype` `grype-version: v0.122.1`.
 3. Run the action in `shadow` mode across representative images.
 4. Validate Grype JSON compatibility with the exact installed Grype version and representative GHSA/CVE matches.
 5. Review which findings use CISA-supplied SSVC and which use defaults; live API requests still require a runner smoke test.
