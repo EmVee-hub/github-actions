@@ -18,7 +18,7 @@
         "resourceDetails": {
           "Source": "Azure",
           "ResourceType": "container-image",
-          "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/synthacr/repositories/payments-api/images/sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c"
+          "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/example/repositories/test-image/images/sha256:0000000000000000000000000000000000000000000000000000000000000001"
         },
         "additionalData": {
           "PackageName": "openssl",
@@ -60,7 +60,7 @@
         "resourceDetails": {
           "Source": "Azure",
           "ResourceType": "container-image",
-          "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/synthacr/repositories/payments-api/images/sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c"
+          "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/example/repositories/test-image/images/sha256:0000000000000000000000000000000000000000000000000000000000000001"
         },
         "additionalData": {
           "PackageName": "zlib",
@@ -89,7 +89,7 @@
         "resourceDetails": {
           "Source": "Azure",
           "ResourceType": "container-image",
-          "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/synthacr/repositories/payments-api/images/sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c"
+          "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/example/repositories/test-image/images/sha256:0000000000000000000000000000000000000000000000000000000000000001"
         },
         "additionalData": {
           "PackageName": "curl",
@@ -122,7 +122,7 @@
         "resourceDetails": {
           "Source": "Azure",
           "ResourceType": "container-image",
-          "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/synthacr/repositories/payments-api/images/sha256:9e0b9e0b9e0b9e0b9e0b9e0b9e0b9e0b9e0b9e0b9e0b9e0b9e0b9e0b9e0b9e0b"
+          "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/example/repositories/test-image/images/sha256:0000000000000000000000000000000000000000000000000000000000000002"
         },
         "additionalData": {
           "PackageName": "glibc",
@@ -155,7 +155,7 @@
         "resourceDetails": {
           "Source": "Azure",
           "ResourceType": "container-image",
-          "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/synthacr/repositories/payments-api/images/sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c"
+          "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/example/repositories/test-image/images/sha256:0000000000000000000000000000000000000000000000000000000000000001"
         },
         "additionalData": {
           "PackageName": "openssl",

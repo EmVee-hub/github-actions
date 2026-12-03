@@ -10,10 +10,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import registry_assess as ra
 
 FIX = ROOT / "tests/fixtures/registry"
-DIGEST = "sha256:" + "4f1c" * 16
-IMAGE = "synthacr.azurecr.io/payments-api@" + DIGEST
+DIGEST = "sha256:" + "0" * 63 + "1"  # obviously fake test digest
+IMAGE = "example.azurecr.io/test-image@" + DIGEST
 INTEL = json.loads((FIX / "intel.json").read_text())
-VEX = json.loads((FIX / "payments-api.openvex.json").read_text())
+VEX = json.loads((FIX / "test-image.openvex.json").read_text())
 
 
 def finding(vid, package="openssl", version="3.0.11-1", active=True, **extra):
@@ -111,7 +111,7 @@ class RegistryAssessTests(unittest.TestCase):
 
     def test_vex_for_other_digest_does_not_suppress(self):
         vex = copy.deepcopy(VEX)
-        vex["statements"][0]["products"] = [{"@id": "pkg:oci/payments-api@sha256%3A" + "0" * 64}]
+        vex["statements"][0]["products"] = [{"@id": "pkg:oci/test-image@sha256%3A" + "0" * 64}]
         report = run(doc(finding("CVE-2026-1003", package="zlib")), vex=vex)
         self.assertEqual(report["vex_suppressed_count"], 0)
 
@@ -133,7 +133,7 @@ class RegistryAssessTests(unittest.TestCase):
 
     def test_document_and_image_validation(self):
         with self.assertRaises(ValueError):
-            ra.image_digest("synthacr.azurecr.io/payments-api:latest")
+            ra.image_digest("example.azurecr.io/test-image:latest")
         with self.assertRaises(ValueError):
             run({**doc(), "image_digest": "sha256:" + "0" * 64})
         with self.assertRaises(ValueError):
