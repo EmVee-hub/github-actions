@@ -84,8 +84,8 @@ jobs:
           test "$ENFORCE" = failure || { echo "expected enforce failure, got $ENFORCE"; exit 1; }
           grep -q 'VEX-suppressed: 1' out/shadow/report.md
 
-  ecr-action:
-    name: ECR running images action (offline fixtures)
+  eks-action:
+    name: EKS running images action (offline fixtures)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -93,31 +93,34 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Running images with an urgent CVE report BLOCK (shadow)
+      - name: Every running image is found; urgent CVE reports BLOCK (shadow)
         id: running
-        uses: ./actions/ecr-scan
+        uses: ./actions/eks-image-scan
         with:
+          cluster: test-cluster
           region: eu-west-1
-          input-file: tests/fixtures/registry/inspector-running-findings.json
+          input-file: tests/fixtures/registry/eks-running-bundle.json
           intel-file: tests/fixtures/registry/intel.json
           vex-path: tests/fixtures/registry/test-image.openvex.json
           report-directory: out/running
-      - name: No running images with findings is ALLOW
-        id: empty
-        uses: ./actions/ecr-scan
+      - name: One clean, scanned image is ALLOW (enforce)
+        id: clean
+        uses: ./actions/eks-image-scan
         with:
+          cluster: test-cluster
           region: eu-west-1
-          input-file: tests/fixtures/registry/inspector-running-empty.json
+          input-file: tests/fixtures/registry/eks-clean-bundle.json
           intel-file: tests/fixtures/registry/intel.json
           mode: enforce
-          report-directory: out/empty
+          report-directory: out/clean
       - name: Enforce mode fails on BLOCK
         id: enforce
         continue-on-error: true
-        uses: ./actions/ecr-scan
+        uses: ./actions/eks-image-scan
         with:
+          cluster: test-cluster
           region: eu-west-1
-          input-file: tests/fixtures/registry/inspector-running-findings.json
+          input-file: tests/fixtures/registry/eks-running-bundle.json
           intel-file: tests/fixtures/registry/intel.json
           mode: enforce
           report-directory: out/enforce
@@ -125,11 +128,12 @@ jobs:
         env:
           RUNNING: ${{ steps.running.outputs.admission }}
           RUNNING_IMAGES: ${{ steps.running.outputs.image-count }}
-          EMPTY: ${{ steps.empty.outputs.admission }}
+          CLEAN: ${{ steps.clean.outputs.admission }}
           ENFORCE: ${{ steps.enforce.outcome }}
         run: |
           test "$RUNNING" = BLOCK || { echo "expected running BLOCK, got $RUNNING"; exit 1; }
-          test "$RUNNING_IMAGES" = 2 || { echo "expected 2 running images, got $RUNNING_IMAGES"; exit 1; }
-          test "$EMPTY" = ALLOW || { echo "expected empty ALLOW, got $EMPTY"; exit 1; }
+          test "$RUNNING_IMAGES" = 7 || { echo "expected 7 running images, got $RUNNING_IMAGES"; exit 1; }
+          test "$CLEAN" = ALLOW || { echo "expected clean ALLOW, got $CLEAN"; exit 1; }
           test "$ENFORCE" = failure || { echo "expected enforce failure, got $ENFORCE"; exit 1; }
-          grep -q 'VEX-suppressed' out/running/report.md
+          grep -q 'NOT_IN_ECR' out/running/report.md
+          grep -q 'without an image digest' out/running/report.md

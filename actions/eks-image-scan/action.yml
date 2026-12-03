@@ -1,16 +1,21 @@
-name: Amazon ECR running images policy scan
+name: EKS running images policy scan
 description: >-
-  Lists Amazon Inspector findings for ECR images that are running now
-  (Inspector inUseCount >= 1) and evaluates every image with the shared
-  CISA BOD 26-04 + EPSS policy. For scheduled monitoring of what is deployed;
-  the pre-deploy gate is the Grype action in CI/CD. Requires AWS credentials
-  (aws-actions/configure-aws-credentials) and Inspector ECR scanning.
+  Lists every container image running in an EKS cluster (kubectl), reads
+  Amazon Inspector findings and scan coverage for each, and evaluates every
+  image with the shared CISA BOD 26-04 + EPSS policy. Images Inspector has
+  not scanned, or that are not in ECR, are REVIEW_REQUIRED. For scheduled
+  monitoring; the pre-deploy gate is the Grype action in CI/CD. Requires AWS
+  credentials (aws-actions/configure-aws-credentials) with read access to the
+  cluster's pods.
 inputs:
-  region:
-    description: AWS region to read Inspector findings from, e.g. eu-west-1
+  cluster:
+    description: EKS cluster name
     required: true
-  repository:
-    description: Optional ECR repository name to limit the scan to
+  region:
+    description: Region of the EKS cluster, e.g. eu-west-1
+    required: true
+  exclude-namespaces:
+    description: Optional comma-separated namespaces to skip, e.g. kube-system
     required: false
     default: ''
   vex-path:
@@ -26,7 +31,7 @@ inputs:
     required: false
     default: shadow
   input-file:
-    description: Offline inspector2 list-findings response (or list of pages) to replay (testing)
+    description: Offline bundle of kubectl pods and Inspector findings/coverage to replay (testing)
     required: false
     default: ''
   intel-file:
@@ -36,13 +41,13 @@ inputs:
   report-directory:
     description: Output folder relative to the checkout, or absolute path
     required: false
-    default: security-reports/ecr
+    default: security-reports/eks
 outputs:
   admission:
     description: 'Worst admission across running images: ALLOW, BLOCK or REVIEW_REQUIRED'
     value: ${{ steps.scan.outputs.admission }}
   image-count:
-    description: Number of running images with at least one finding
+    description: Number of distinct running images (by digest)
     value: ${{ steps.scan.outputs.image_count }}
   report-json:
     description: Path to machine-readable decision report
@@ -56,8 +61,9 @@ runs:
     - id: scan
       shell: bash
       env:
+        INPUT_CLUSTER: ${{ inputs.cluster }}
         INPUT_REGION: ${{ inputs.region }}
-        INPUT_REPOSITORY: ${{ inputs.repository }}
+        INPUT_EXCLUDE_NAMESPACES: ${{ inputs.exclude-namespaces }}
         INPUT_VEX_PATH: ${{ inputs.vex-path }}
         INPUT_EXPOSURE: ${{ inputs.exposure }}
         INPUT_MODE: ${{ inputs.mode }}

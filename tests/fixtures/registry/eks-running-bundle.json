@@ -1,0 +1,699 @@
+{
+  "_note": "Synthetic. pods = kubectl get pods -A -o json; inspector = list-findings / list-coverage items per region.",
+  "pods": {
+    "apiVersion": "v1",
+    "kind": "List",
+    "items": [
+      {
+        "metadata": {
+          "name": "test-image-7d9f-a",
+          "namespace": "shop",
+          "uid": "uid-test-image-7d9f-a"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "app",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-image:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "app",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-image:latest",
+              "imageID": "docker-pullable://123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-image@sha256:0000000000000000000000000000000000000000000000000000000000000001",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-image-7d9f-b",
+          "namespace": "shop",
+          "uid": "uid-test-image-7d9f-b"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "app",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-image:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "app",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-image:latest",
+              "imageID": "docker-pullable://123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-image@sha256:0000000000000000000000000000000000000000000000000000000000000001",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-worker-5c8b",
+          "namespace": "jobs",
+          "uid": "uid-test-worker-5c8b"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "worker",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-worker:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "worker",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-worker:latest",
+              "imageID": "docker-pullable://123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-worker@sha256:0000000000000000000000000000000000000000000000000000000000000002",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-api-6f4d",
+          "namespace": "shop",
+          "uid": "uid-test-api-6f4d"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "api",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-api:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "api",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-api:latest",
+              "imageID": "docker-pullable://123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-api@sha256:0000000000000000000000000000000000000000000000000000000000000003",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-sidecar-x",
+          "namespace": "monitoring",
+          "uid": "uid-test-sidecar-x"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "exporter",
+              "image": "docker.io/library/test-sidecar:1.0"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "exporter",
+              "image": "docker.io/library/test-sidecar:1.0",
+              "imageID": "docker.io/library/test-sidecar@sha256:0000000000000000000000000000000000000000000000000000000000000004",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-legacy-1",
+          "namespace": "shop",
+          "uid": "uid-test-legacy-1"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "app",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-legacy:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "app",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-legacy:latest",
+              "imageID": "docker-pullable://123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-legacy@sha256:0000000000000000000000000000000000000000000000000000000000000005",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-batch-1",
+          "namespace": "shop",
+          "uid": "uid-test-batch-1"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "app",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-batch:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "app",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-batch:latest",
+              "imageID": "docker-pullable://123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-batch@sha256:0000000000000000000000000000000000000000000000000000000000000006",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "aws-node-test",
+          "namespace": "kube-system",
+          "uid": "uid-aws-node-test"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "aws-node",
+              "image": "602401143452.dkr.ecr.eu-west-1.amazonaws.com/amazon-k8s-cni:v1.19.0"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "aws-node",
+              "image": "602401143452.dkr.ecr.eu-west-1.amazonaws.com/amazon-k8s-cni:v1.19.0",
+              "imageID": "602401143452.dkr.ecr.eu-west-1.amazonaws.com/amazon-k8s-cni@sha256:0000000000000000000000000000000000000000000000000000000000000007",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-debug-1",
+          "namespace": "tools",
+          "uid": "uid-test-debug-1"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "shell",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-debug:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "shell",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-debug:latest",
+              "imageID": "containerd://sha256:0000000000000000000000000000000000000000000000000000000000000008",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-migrate-done",
+          "namespace": "shop",
+          "uid": "uid-test-migrate-done"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "migrate",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-migrate:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Succeeded",
+          "containerStatuses": [
+            {
+              "name": "migrate",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-migrate:latest",
+              "imageID": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-migrate@sha256:0000000000000000000000000000000000000000000000000000000000000009",
+              "state": {
+                "terminated": {
+                  "exitCode": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "inspector": {
+    "eu-west-1": {
+      "findings": [
+        {
+          "awsAccountId": "123456789012",
+          "findingArn": "arn:aws:inspector2:eu-west-1:123456789012:finding/test-image-openssl",
+          "title": "SYNTHETIC CVE-2026-1001",
+          "type": "PACKAGE_VULNERABILITY",
+          "status": "ACTIVE",
+          "severity": "CRITICAL",
+          "fixAvailable": "YES",
+          "exploitAvailable": "NO",
+          "packageVulnerabilityDetails": {
+            "vulnerabilityId": "CVE-2026-1001",
+            "relatedVulnerabilities": [],
+            "source": "SYNTHETIC",
+            "cvss": [
+              {
+                "baseScore": 9.8,
+                "scoringVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                "source": "NVD",
+                "version": "3.1"
+              }
+            ],
+            "vulnerablePackages": [
+              {
+                "name": "openssl",
+                "version": "3.0.11",
+                "release": "1.amzn2023",
+                "packageManager": "OS",
+                "fixedInVersion": "3.0.15"
+              }
+            ]
+          },
+          "resources": [
+            {
+              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/test-image/sha256:0000000000000000000000000000000000000000000000000000000000000001",
+              "type": "AWS_ECR_CONTAINER_IMAGE",
+              "region": "eu-west-1",
+              "partition": "aws",
+              "details": {
+                "awsEcrContainerImage": {
+                  "registry": "123456789012",
+                  "repositoryName": "test-image",
+                  "imageHash": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
+                  "imageTags": [
+                    "latest"
+                  ],
+                  "architecture": "amd64",
+                  "inUseCount": 3,
+                  "lastInUseAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "awsAccountId": "123456789012",
+          "findingArn": "arn:aws:inspector2:eu-west-1:123456789012:finding/test-image-express",
+          "title": "SYNTHETIC GHSA-synt-heti-c001",
+          "type": "PACKAGE_VULNERABILITY",
+          "status": "ACTIVE",
+          "severity": "MEDIUM",
+          "fixAvailable": "YES",
+          "exploitAvailable": "NO",
+          "packageVulnerabilityDetails": {
+            "vulnerabilityId": "GHSA-synt-heti-c001",
+            "relatedVulnerabilities": [
+              "CVE-2026-1002"
+            ],
+            "source": "SYNTHETIC",
+            "cvss": [
+              {
+                "baseScore": 9.8,
+                "scoringVector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+                "source": "NVD",
+                "version": "3.1"
+              }
+            ],
+            "vulnerablePackages": [
+              {
+                "name": "express",
+                "version": "4.17.1",
+                "packageManager": "NPM",
+                "fixedInVersion": "4.19.2",
+                "filePath": "app/package-lock.json"
+              }
+            ]
+          },
+          "resources": [
+            {
+              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/test-image/sha256:0000000000000000000000000000000000000000000000000000000000000001",
+              "type": "AWS_ECR_CONTAINER_IMAGE",
+              "region": "eu-west-1",
+              "partition": "aws",
+              "details": {
+                "awsEcrContainerImage": {
+                  "registry": "123456789012",
+                  "repositoryName": "test-image",
+                  "imageHash": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
+                  "imageTags": [
+                    "latest"
+                  ],
+                  "architecture": "amd64",
+                  "inUseCount": 3,
+                  "lastInUseAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "awsAccountId": "123456789012",
+          "findingArn": "arn:aws:inspector2:eu-west-1:123456789012:finding/test-image-zlib",
+          "title": "SYNTHETIC CVE-2026-1003",
+          "type": "PACKAGE_VULNERABILITY",
+          "status": "ACTIVE",
+          "severity": "HIGH",
+          "fixAvailable": "YES",
+          "exploitAvailable": "NO",
+          "packageVulnerabilityDetails": {
+            "vulnerabilityId": "CVE-2026-1003",
+            "relatedVulnerabilities": [],
+            "source": "SYNTHETIC",
+            "cvss": [
+              {
+                "baseScore": 9.8,
+                "scoringVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                "source": "NVD",
+                "version": "3.1"
+              }
+            ],
+            "vulnerablePackages": [
+              {
+                "name": "zlib",
+                "version": "1.2.13",
+                "packageManager": "OS"
+              }
+            ]
+          },
+          "resources": [
+            {
+              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/test-image/sha256:0000000000000000000000000000000000000000000000000000000000000001",
+              "type": "AWS_ECR_CONTAINER_IMAGE",
+              "region": "eu-west-1",
+              "partition": "aws",
+              "details": {
+                "awsEcrContainerImage": {
+                  "registry": "123456789012",
+                  "repositoryName": "test-image",
+                  "imageHash": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
+                  "imageTags": [
+                    "latest"
+                  ],
+                  "architecture": "amd64",
+                  "inUseCount": 3,
+                  "lastInUseAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "awsAccountId": "123456789012",
+          "findingArn": "arn:aws:inspector2:eu-west-1:123456789012:finding/test-image-zlib-suppressed",
+          "title": "SYNTHETIC CVE-2026-2002",
+          "type": "PACKAGE_VULNERABILITY",
+          "status": "SUPPRESSED",
+          "severity": "MEDIUM",
+          "fixAvailable": "YES",
+          "exploitAvailable": "NO",
+          "packageVulnerabilityDetails": {
+            "vulnerabilityId": "CVE-2026-2002",
+            "relatedVulnerabilities": [],
+            "source": "SYNTHETIC",
+            "cvss": [
+              {
+                "baseScore": 9.8,
+                "scoringVector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+                "source": "NVD",
+                "version": "3.1"
+              }
+            ],
+            "vulnerablePackages": [
+              {
+                "name": "zlib",
+                "version": "1.2.13",
+                "packageManager": "OS"
+              }
+            ]
+          },
+          "resources": [
+            {
+              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/test-image/sha256:0000000000000000000000000000000000000000000000000000000000000001",
+              "type": "AWS_ECR_CONTAINER_IMAGE",
+              "region": "eu-west-1",
+              "partition": "aws",
+              "details": {
+                "awsEcrContainerImage": {
+                  "registry": "123456789012",
+                  "repositoryName": "test-image",
+                  "imageHash": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
+                  "imageTags": [
+                    "latest"
+                  ],
+                  "architecture": "amd64",
+                  "inUseCount": 3,
+                  "lastInUseAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "awsAccountId": "123456789012",
+          "findingArn": "arn:aws:inspector2:eu-west-1:123456789012:finding/test-worker-zlib",
+          "title": "SYNTHETIC CVE-2026-1003",
+          "type": "PACKAGE_VULNERABILITY",
+          "status": "ACTIVE",
+          "severity": "HIGH",
+          "fixAvailable": "YES",
+          "exploitAvailable": "NO",
+          "packageVulnerabilityDetails": {
+            "vulnerabilityId": "CVE-2026-1003",
+            "relatedVulnerabilities": [],
+            "source": "SYNTHETIC",
+            "cvss": [
+              {
+                "baseScore": 9.8,
+                "scoringVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                "source": "NVD",
+                "version": "3.1"
+              }
+            ],
+            "vulnerablePackages": [
+              {
+                "name": "zlib",
+                "version": "1.2.13",
+                "packageManager": "OS"
+              }
+            ]
+          },
+          "resources": [
+            {
+              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/test-worker/sha256:0000000000000000000000000000000000000000000000000000000000000002",
+              "type": "AWS_ECR_CONTAINER_IMAGE",
+              "region": "eu-west-1",
+              "partition": "aws",
+              "details": {
+                "awsEcrContainerImage": {
+                  "registry": "123456789012",
+                  "repositoryName": "test-worker",
+                  "imageHash": "sha256:0000000000000000000000000000000000000000000000000000000000000002",
+                  "imageTags": [
+                    "latest"
+                  ],
+                  "architecture": "amd64",
+                  "inUseCount": 1,
+                  "lastInUseAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "awsAccountId": "123456789012",
+          "findingArn": "arn:aws:inspector2:eu-west-1:123456789012:finding/test-old-openssl",
+          "title": "SYNTHETIC CVE-2026-1001",
+          "type": "PACKAGE_VULNERABILITY",
+          "status": "ACTIVE",
+          "severity": "CRITICAL",
+          "fixAvailable": "YES",
+          "exploitAvailable": "NO",
+          "packageVulnerabilityDetails": {
+            "vulnerabilityId": "CVE-2026-1001",
+            "relatedVulnerabilities": [],
+            "source": "SYNTHETIC",
+            "cvss": [
+              {
+                "baseScore": 9.8,
+                "scoringVector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                "source": "NVD",
+                "version": "3.1"
+              }
+            ],
+            "vulnerablePackages": [
+              {
+                "name": "openssl",
+                "version": "3.0.11",
+                "release": "1.amzn2023",
+                "packageManager": "OS",
+                "fixedInVersion": "3.0.15"
+              }
+            ]
+          },
+          "resources": [
+            {
+              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/test-old/sha256:0000000000000000000000000000000000000000000000000000000000000009",
+              "type": "AWS_ECR_CONTAINER_IMAGE",
+              "region": "eu-west-1",
+              "partition": "aws",
+              "details": {
+                "awsEcrContainerImage": {
+                  "registry": "123456789012",
+                  "repositoryName": "test-old",
+                  "imageHash": "sha256:0000000000000000000000000000000000000000000000000000000000000099",
+                  "imageTags": [
+                    "latest"
+                  ],
+                  "architecture": "amd64",
+                  "inUseCount": 0,
+                  "lastInUseAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "coverage": [
+        {
+          "accountId": "123456789012",
+          "resourceId": "arn:aws:ecr:eu-west-1:123456789012:repository/test-image/sha256:0000000000000000000000000000000000000000000000000000000000000001",
+          "resourceType": "AWS_ECR_CONTAINER_IMAGE",
+          "scanType": "PACKAGE",
+          "scanStatus": {
+            "statusCode": "ACTIVE",
+            "reason": "SUCCESSFUL"
+          },
+          "resourceMetadata": {
+            "ecrImage": {
+              "tags": [
+                "latest"
+              ]
+            }
+          }
+        },
+        {
+          "accountId": "123456789012",
+          "resourceId": "arn:aws:ecr:eu-west-1:123456789012:repository/test-worker/sha256:0000000000000000000000000000000000000000000000000000000000000002",
+          "resourceType": "AWS_ECR_CONTAINER_IMAGE",
+          "scanType": "PACKAGE",
+          "scanStatus": {
+            "statusCode": "ACTIVE",
+            "reason": "SUCCESSFUL"
+          },
+          "resourceMetadata": {
+            "ecrImage": {
+              "tags": [
+                "latest"
+              ]
+            }
+          }
+        },
+        {
+          "accountId": "123456789012",
+          "resourceId": "arn:aws:ecr:eu-west-1:123456789012:repository/test-api/sha256:0000000000000000000000000000000000000000000000000000000000000003",
+          "resourceType": "AWS_ECR_CONTAINER_IMAGE",
+          "scanType": "PACKAGE",
+          "scanStatus": {
+            "statusCode": "ACTIVE",
+            "reason": "SUCCESSFUL"
+          },
+          "resourceMetadata": {
+            "ecrImage": {
+              "tags": [
+                "latest"
+              ]
+            }
+          }
+        },
+        {
+          "accountId": "123456789012",
+          "resourceId": "arn:aws:ecr:eu-west-1:123456789012:repository/test-legacy/sha256:0000000000000000000000000000000000000000000000000000000000000005",
+          "resourceType": "AWS_ECR_CONTAINER_IMAGE",
+          "scanType": "PACKAGE",
+          "scanStatus": {
+            "statusCode": "INACTIVE",
+            "reason": "SCAN_ELIGIBILITY_EXPIRED"
+          },
+          "resourceMetadata": {
+            "ecrImage": {
+              "tags": [
+                "latest"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

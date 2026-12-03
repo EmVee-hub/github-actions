@@ -4,7 +4,7 @@
 Provider-neutral evaluator shared by the Defender for Cloud and ECR actions.
 Collectors write a ``registry-findings/1.0`` document for one image digest, or
 a ``registry-findings-set/1.0`` document holding one such document per image
-(ECR running images). This script enriches
+(every image running in an EKS cluster). This script enriches
 each CVE from the complete CISA KEV catalog, FIRST EPSS and CISA-ADP SSVC,
 then applies the same policy files and CI gate as the Grype action:
 
@@ -75,6 +75,8 @@ def validate_finding_set(doc: dict) -> dict:
     images = doc.get("images")
     if not isinstance(images, list):
         raise ValueError("Findings set needs an images array")
+    if not isinstance(doc.get("unresolved_containers", []), list):
+        raise ValueError("unresolved_containers must be an array")
     digests = set()
     for image_doc in images:
         validate_document(image_doc)
@@ -320,19 +322,25 @@ def evaluate(doc: dict, image: str, exposure: str, intel: dict, vex: dict | None
 def evaluate_set(doc: dict, exposure: str, intel: dict, vex: dict | None, policy_dir: Path) -> dict:
     """Evaluate every image in a findings set; the worst admission wins."""
     validate_finding_set(doc)
-    reports = [evaluate(image_doc, image_doc["image"], exposure, intel, vex, policy_dir)
-               for image_doc in doc["images"]]
+    reports = []
+    for image_doc in doc["images"]:
+        report = evaluate(image_doc, image_doc["image"], exposure, intel, vex, policy_dir)
+        report["workloads"] = image_doc.get("workloads") or []
+        reports.append(report)
+    unresolved = doc.get("unresolved_containers") or []
     admissions = Counter(r["admission"] for r in reports)
     scan = doc["scan"]
     if admissions["BLOCK"]:
         admission = "BLOCK"
-    elif admissions["REVIEW_REQUIRED"] or scan["state"] != "COMPLETE":
+    elif admissions["REVIEW_REQUIRED"] or unresolved or scan["state"] != "COMPLETE":
         admission = "REVIEW_REQUIRED"
     else:
         admission = "ALLOW"
     reasons = []
     if scan["state"] != "COMPLETE":
         reasons.append("SCAN_" + scan["state"] + (": " + str(scan.get("detail")) if scan.get("detail") else ""))
+    if unresolved:
+        reasons.append(f"{len(unresolved)} running container(s) without a registry image digest")
     return {
         "schema_version": "registry-assessment-set/1.0",
         "source": doc.get("source"),
@@ -346,9 +354,10 @@ def evaluate_set(doc: dict, exposure: str, intel: dict, vex: dict | None, policy
         "image_count": len(reports),
         "image_admission_counts": dict(admissions),
         "images": reports,
+        "unresolved_containers": unresolved,
         "warnings": [
-            "Only images with at least one finding are listed: a running image with no findings, "
-            "or one Inspector has not scanned, does not appear.",
+            "An image that is not fully scanned (not in ECR, no Inspector coverage, inactive scan) "
+            "is REVIEW_REQUIRED, never ALLOW.",
             *(reports[0]["warnings"] if reports else []),
         ],
     }
@@ -401,22 +410,36 @@ def markdown_set_report(report: dict, title: str) -> str:
              "- Scope: " + esc(report.get("scope")),
              "- Scanner: `" + esc(report["source"]) + "` — scan state **" + esc(scan.get("state")) + "**"
                  + (" (`" + esc(scan.get("provider_status")) + "`)" if scan.get("provider_status") else ""),
-             "- Images with findings: " + str(report["image_count"]),
+             "- Running images: " + str(report["image_count"]),
              "- Admission (worst image): **" + esc(report["admission"]) + "**"
                  + ("; " + "; ".join(report["admission_reasons"]) if report["admission_reasons"] else ""), "",
-             "| Image | Admission | BLOCK | REVIEW_REQUIRED | ALLOW | VEX-suppressed |",
-             "|---|---|---|---|---|---|"]
+             "| Image | Admission | Scan | Containers | BLOCK | REVIEW_REQUIRED | ALLOW | VEX-suppressed |",
+             "|---|---|---|---|---|---|---|---|"]
     order = {"BLOCK": 0, "REVIEW_REQUIRED": 1, "ALLOW": 2}
     images = sorted(report["images"], key=lambda r: (order.get(r["admission"], 3), r["image"]))
     for image in images:
         counts = image["admission_counts"]
         lines.append("| `" + esc(image["image"]) + "` | **" + image["admission"] + "** | "
+                     + esc(image["scan"].get("provider_status") or image["scan"].get("state")) + " | "
+                     + str(len(image.get("workloads") or [])) + " | "
                      + " | ".join(str(counts.get(k, 0)) for k in ("BLOCK", "REVIEW_REQUIRED", "ALLOW"))
                      + " | " + str(image["vex_suppressed_count"]) + " |")
     if not images:
-        lines.append("| No running images with findings | — | — | — | — | — |")
+        lines.append("| No running images | — | — | — | — | — | — | — |")
+    unresolved = report.get("unresolved_containers") or []
+    if unresolved:
+        lines += ["", "## Running containers without an image digest (REVIEW_REQUIRED)", "",
+                  "| Container (namespace/pod/container) | Image | Reason |", "|---|---|---|"]
+        lines += ["| " + " | ".join(esc(u.get(k)) for k in ("workload", "image", "reason")) + " |"
+                  for u in unresolved]
     for image in images:
         lines += ["", "## `" + esc(image["image"]) + "` — " + image["admission"], ""]
+        workloads = image.get("workloads") or []
+        if workloads:
+            shown = ", ".join("`" + esc(w) + "`" for w in workloads[:10])
+            lines += ["Running in: " + shown + (f" and {len(workloads) - 10} more" if len(workloads) > 10 else ""), ""]
+        if image["admission_reasons"]:
+            lines += ["Reason: " + esc("; ".join(image["admission_reasons"])), ""]
         lines += findings_table(image)
         lines += ["", "VEX-suppressed:", ""] + vex_table(image)
     lines += ["", "## How to read this report", "", HOW_TO_READ, "", "## Limits", ""]

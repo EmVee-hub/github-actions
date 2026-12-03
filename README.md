@@ -105,26 +105,30 @@ See [Defender for Cloud scan action](docs/defender-cloud-scan.md) for inputs,
 RBAC, the 2026 data model and the open field-path checks.
 [Call graph and resources](docs/registry-scan-call-graph.md) shows the function calls, services and permissions.
 
-## Action: `actions/ecr-scan`
+## Action: `actions/eks-image-scan`
 
-Scheduled monitoring of **ECR images that are running now**. It lists
-**Amazon Inspector** findings for images in use (`ecrImageInUseCount >= 1`)
-and scores every image with the same BOD 26-04 + EPSS policy. The result is
-the worst image: ALLOW / BLOCK / REVIEW_REQUIRED. The pre-deploy gate stays the
-Grype action in CI/CD. If Inspector ECR scanning is not enabled, the result is
-**REVIEW_REQUIRED**. Needs `aws-actions/configure-aws-credentials` and
-[`iam/ecr-scan/read-policy.json`](iam/ecr-scan/read-policy.json).
+Scheduled monitoring of **every image running in an EKS cluster**. The image
+list comes from the cluster (`kubectl get pods -A`), so images without
+findings, images Inspector hasn't scanned and images from other registries
+are all included. Each image is scored from **Amazon Inspector** findings with
+the same BOD 26-04 + EPSS policy. An image that isn't fully scanned is
+**REVIEW_REQUIRED**, never ALLOW. The result is the worst image. The
+pre-deploy gate stays the Grype action in CI/CD. Needs
+`aws-actions/configure-aws-credentials`,
+[`iam/eks-image-scan/read-policy.json`](iam/eks-image-scan/read-policy.json)
+and read access to pods in the cluster.
 
 ```yaml
-- uses: EmVee-hub/github-actions/actions/ecr-scan@<reviewed-sha>
+- uses: EmVee-hub/github-actions/actions/eks-image-scan@<reviewed-sha>
   with:
+    cluster: my-cluster
     region: eu-west-1
     vex-path: vex/openvex.json
     mode: shadow
 ```
 
-See [ECR scan action](docs/ecr-scan.md) for inputs, IAM, the query and its
-limits.
+See [EKS image scan action](docs/eks-image-scan.md) for inputs, access,
+scan states and limits.
 [Call graph and resources](docs/registry-scan-call-graph.md) covers both registry actions.
 
 ## CISA Vulnrichment

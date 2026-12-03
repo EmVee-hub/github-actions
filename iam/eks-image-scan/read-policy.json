@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadClusterEndpointForKubeconfig",
+      "Effect": "Allow",
+      "Action": ["eks:DescribeCluster"],
+      "Resource": "arn:aws:eks:REGION:ACCOUNT_ID:cluster/CLUSTER_NAME"
+    },
+    {
+      "Sid": "ReadInspectorFindingsAndCoverage",
+      "Effect": "Allow",
+      "Action": ["inspector2:ListFindings", "inspector2:ListCoverage"],
+      "Resource": "*"
+    }
+  ]
+}

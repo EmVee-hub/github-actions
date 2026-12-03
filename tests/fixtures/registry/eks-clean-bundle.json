@@ -1,0 +1,63 @@
+{
+  "_note": "Synthetic: one clean, scanned ECR image running.",
+  "pods": {
+    "apiVersion": "v1",
+    "kind": "List",
+    "items": [
+      {
+        "metadata": {
+          "name": "test-api-6f4d",
+          "namespace": "shop",
+          "uid": "uid-test-api-6f4d"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "api",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-api:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "api",
+              "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-api:latest",
+              "imageID": "docker-pullable://123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-api@sha256:0000000000000000000000000000000000000000000000000000000000000003",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "inspector": {
+    "eu-west-1": {
+      "findings": [],
+      "coverage": [
+        {
+          "accountId": "123456789012",
+          "resourceId": "arn:aws:ecr:eu-west-1:123456789012:repository/test-api/sha256:0000000000000000000000000000000000000000000000000000000000000003",
+          "resourceType": "AWS_ECR_CONTAINER_IMAGE",
+          "scanType": "PACKAGE",
+          "scanStatus": {
+            "statusCode": "ACTIVE",
+            "reason": "SUCCESSFUL"
+          },
+          "resourceMetadata": {
+            "ecrImage": {
+              "tags": [
+                "latest"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
