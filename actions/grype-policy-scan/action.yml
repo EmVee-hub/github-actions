@@ -21,6 +21,13 @@ inputs:
     description: Path to preinstalled Grype CLI; defaults to grype on PATH
     required: false
     default: grype
+  grype-version:
+    description: >-
+      Exact Grype version the action is tested with (with or without a leading v).
+      The scan fails if the installed Grype reports a different version.
+      Install the same version, e.g. download-grype with grype-version.
+    required: false
+    default: '0.122.1'
   report-directory:
     description: Output folder relative to the checkout, or absolute path
     required: false
@@ -46,6 +53,7 @@ runs:
         INPUT_EXPOSURE: ${{ inputs.exposure }}
         INPUT_MODE: ${{ inputs.mode }}
         GRYPE_BIN: ${{ inputs.grype-binary }}
+        INPUT_GRYPE_VERSION: ${{ inputs.grype-version }}
         REPORT_DIR: ${{ inputs.report-directory }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"
 

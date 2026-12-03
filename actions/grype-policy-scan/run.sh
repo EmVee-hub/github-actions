@@ -9,6 +9,7 @@ ROOT="$(cd "${GITHUB_ACTION_PATH}/../.." && pwd)"
 : "${REPORT_DIR:=security-reports}"
 : "${INPUT_MODE:=shadow}"
 : "${INPUT_EXPOSURE:=unknown}"
+: "${INPUT_GRYPE_VERSION:=0.122.1}"
 
 if [[ "$INPUT_MODE" != shadow && "$INPUT_MODE" != enforce ]]; then
   echo "ERROR: mode must be shadow or enforce" >&2; exit 2
@@ -34,6 +35,15 @@ if ! command -v "$GRYPE_BIN" >/dev/null 2>&1 && [[ ! -x "$GRYPE_BIN" ]]; then
   echo "ERROR: Grype executable missing: $GRYPE_BIN" >&2; exit 2
 fi
 "$GRYPE_BIN" version
+# Fail closed on an unexpected Grype version: the JSON report shape and
+# matching behavior are only validated against the pinned release.
+EXPECTED_GRYPE_VERSION="${INPUT_GRYPE_VERSION#v}"
+ACTUAL_GRYPE_VERSION=$("$GRYPE_BIN" version -o json | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
+if [[ "${ACTUAL_GRYPE_VERSION#v}" != "$EXPECTED_GRYPE_VERSION" ]]; then
+  echo "ERROR: Grype ${ACTUAL_GRYPE_VERSION} installed, but this action requires ${EXPECTED_GRYPE_VERSION}." >&2
+  echo "Install it with anchore/scan-action/download-grype and 'grype-version: v${EXPECTED_GRYPE_VERSION}'." >&2
+  exit 2
+fi
 # Updating the vulnerability DB is required before computing KEV-negative values.
 # A DB update/network failure fails this action even in shadow mode.
 "$GRYPE_BIN" db update
