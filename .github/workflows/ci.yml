@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
       - name: Verify Python source parses
         run: python3 -m compileall -q scripts tests
-      - name: Run policy, Inspector, Defender, AKS/EKS runtime and VEX tests
+      - name: Run policy, VEX, Vulnrichment and running-image tests
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
 
   running-image-scan-action:

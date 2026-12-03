@@ -16,7 +16,7 @@
     {
       "Sid": "PullRunningImagesForGrype",
       "Effect": "Allow",
-      "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"],
+      "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"],
       "Resource": "arn:aws:ecr:REGION:ACCOUNT_ID:repository/*"
     }
   ]

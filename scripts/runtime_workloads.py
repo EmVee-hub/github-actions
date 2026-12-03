@@ -1,16 +1,10 @@
-#!/usr/bin/env python3
-"""Read-only runtime inventory of running AKS/EKS Pod containers.
+"""Running AKS/EKS Pod containers from `kubectl get pods -A -o json`.
 
-This is a *point-in-time workload observation*, not complete scan coverage.
-Only registry MANIFEST digests are eligible for vulnerability joins.
+A point-in-time observation. Only registry manifest digests are trusted, so
+the image that is scanned is exactly the image that runs.
 """
 from __future__ import annotations
-import argparse
-import json
 import re
-import subprocess
-from datetime import datetime, timezone
-from pathlib import Path
 
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 LABEL_PROJECT = "security.example.com/project"
@@ -130,41 +124,3 @@ def running_images(pods: dict, platform: str, cluster: str, scope: str, region: 
                    "image": c["image"], "reason": c["reason"]}
                   for c in observation["unresolved"] if c["namespace"] not in excluded_namespaces]
     return images, unresolved
-
-
-def command(*argv: str) -> dict:
-    result = subprocess.run(argv, capture_output=True, text=True, check=True, timeout=180)
-    return json.loads(result.stdout)
-
-
-
-def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--platform", required=True, choices=["AKS", "EKS"])
-    p.add_argument("--cluster", required=True)
-    p.add_argument("--account-id", help="Required for EKS")
-    p.add_argument("--subscription-id", help="Required for AKS")
-    p.add_argument("--region", help="Required for AWS")
-    p.add_argument("--input", type=Path, help="Offline kubectl pods JSON")
-    p.add_argument("--output", type=Path, required=True)
-    a = p.parse_args()
-    if a.platform == "AKS" and not a.subscription_id:
-        p.error("--subscription-id required for AKS")
-    if a.platform == "EKS" and (not a.account_id or not a.region):
-        p.error("--account-id and --region required for EKS")
-    scope = a.subscription_id if a.platform == "AKS" else a.account_id
-    payload = (json.loads(a.input.read_text()) if a.input
-               else command("kubectl", "get", "pods", "--all-namespaces", "-o", "json"))
-    observation = parse_pods(payload, a.platform, a.cluster, scope, a.region)
-    result = {
-        "schema_version": "runtime-inventory/1.0", "mode": "OFFLINE" if a.input else "LIVE",
-        "observed_at": datetime.now(timezone.utc).isoformat(),
-        "collection_complete": True, **observation,
-    }
-    a.output.write_text(json.dumps(result, indent=2) + "\n")
-    print(f"Runtime inventory: {len(observation['workloads'])} eligible, "
-          f"{len(observation['unresolved'])} unresolved (not safe to join)")
-
-
-if __name__ == "__main__":
-    main()

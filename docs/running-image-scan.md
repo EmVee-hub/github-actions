@@ -119,16 +119,34 @@ this step. Grype uses the runner's docker credentials.
 
 ## Access
 
-Read-only: list pods and pull images. It can't read secrets or change anything.
+Read-only: log in, **list pods**, pull images. Nothing else: no secrets, ConfigMaps, exec or writes.
+The job runs on a GitHub runner, so no Kubernetes ServiceAccount is needed;
+RBAC is granted to the cloud identity the job logs in as.
 
 | | AKS | EKS |
 |---|---|---|
 | Cluster login | **Azure Kubernetes Service Cluster User Role** on the cluster | `eks:DescribeCluster` |
-| List pods in every namespace | **Azure Kubernetes Service RBAC Reader** at cluster scope (Azure RBAC clusters), or a `ClusterRole` that can `list` `pods` | EKS access entry with **AmazonEKSViewPolicy**, cluster scope |
-| Pull images | **AcrPull** on each ACR | `ecr:GetAuthorizationToken`, `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer`, `ecr:BatchCheckLayerAvailability` |
+| List pods in every namespace | Azure RBAC clusters: a custom role with the single data action `Microsoft.ContainerService/managedClusters/pods/read`. Kubernetes RBAC clusters: the `ClusterRole` below | An EKS access entry in a Kubernetes group (no access policy), and the `ClusterRole` below bound to that group |
+| Pull images | **AcrPull** on each ACR | `ecr:GetAuthorizationToken`, `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer` |
 | Runner tools | `az`, `kubectl`, `kubelogin` (`azure/use-kubelogin`), `docker` | `aws`, `kubectl`, `docker` |
 
 The AWS policy is in [`iam/running-image-scan/eks-read-policy.json`](../iam/running-image-scan/eks-read-policy.json).
+The whole Kubernetes grant is one rule:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: running-image-scan-pod-reader
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+```
+
+A pod list includes pod specs, with any environment values written inline.
+The action keeps only image names and `namespace/pod/container`, but the
+identity can read them, so use it only for this job.
 GitHub-hosted Ubuntu runners include `az`, `aws`, `kubectl` and `docker`.
 
 ## Managing results with VEX

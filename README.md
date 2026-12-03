@@ -1,7 +1,12 @@
 # github-actions — Grype / OpenVEX / BOD+EPSS CI starter
 
-This repository contains the **CI security action**, the versioned decision policy,
-and Azure Defender / AWS Inspector evidence-collection PoC code with independent tests.
+One scanner (Grype), one OpenVEX file and one policy (CISA BOD 26-04 + EPSS)
+for container images, in two actions:
+
+| Action | When | What it scans |
+|---|---|---|
+| [`grype-policy-scan`](#action-actionsgrype-policy-scan) | In each service's CI, before publishing | The image just built |
+| [`running-image-scan`](#action-actionsrunning-image-scan) | Daily, from the GitOps repo | Every image running in an AKS or EKS cluster |
 
 ## Action: `actions/grype-policy-scan`
 
@@ -151,69 +156,15 @@ Upstream references:
 - [Grype JSON schema and formats](https://oss.anchore.com/docs/reference/grype/json/)
 - [GitHub composite actions](https://docs.github.com/en/actions/tutorials/create-actions/create-a-composite-action)
 
-## Runtime cloud findings → shared BOD/EPSS
-
-See [AKS/EKS running-container correlation PoC](docs/runtime-poc.md).
-It implements read-only workload digest inventory, exact AWS Inspector/Defender
-finding joins, complete CISA KEV + FIRST EPSS + CISA Vulnrichment lookup,
-shared BOD 26-04 + local amplifier, and project-scoped VEX statuses.
-
-The [manual synthetic PoC showcase](.github/workflows/poc-showcase.yml)
-passes offline on AKS and EKS Pod fixtures. **Real cloud coverage and identity
-verification are not yet completed; particularly Azure Defender digest and
-package mapping require sanitized provider evidence.**
-
-## AWS Inspector container evidence — PoC
-
-The Inspector collector script reads ECR container-image package findings
-and normalizes them for an EKS Pod correlation check. The public
-[`poc-showcase.yml`](.github/workflows/poc-showcase.yml) feeds it **synthetic
-Inspector fixtures**; no live AWS account is contacted.
-
-See [Inspector setup, evidence constraints and limitations](docs/aws-inspector.md).
-An ECR image finding only becomes part of our runtime CVE assessment after an
-exact match to an observed **running EKS Pod image digest**.
-
-## Azure Defender container evidence — PoC
-
-See [Azure setup and offline normalization](docs/azure-defender.md).
-The collector produces provisional container findings. AKS Pod digest
-correlation, VEX and policy evaluation pass synthetic tests; **live
-Defender image/package identity and coverage remain unverified**.
-
-## Workflows — completed technical PoC
-
-This public repository intentionally contains **two** GitHub Actions
-workflows:
+## Workflows
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | Pull requests, main push, manual | Offline policy, Inspector, Defender, AKS/EKS correlation and VEX regression tests; no cloud credentials |
-| [`poc-showcase.yml`](.github/workflows/poc-showcase.yml) | Manual only | Choose `all`, `runtime`, `inspector` or `defender`; run synthetic cases and publish demonstration artifacts |
+| [`ci.yml`](.github/workflows/ci.yml) | Pull requests, main push, manual | ShellCheck, unit tests, and an offline run of `running-image-scan` with a fake Grype. No cloud credentials. |
 
-The former `runtime-demo.yml`, `aws-inspector.yml` and
-`defender-cloud.yml` workflows have been consolidated/retired.
-**The previous scheduled Azure collection and public-repository live AWS/Azure
-collection are deliberately disabled**. Nothing in these two workflows
-accesses a real cloud account or verifies production workload coverage.
+Do **not** upload live scan results into this public repository.
 
-Run the offline provider CLIs locally if required:
-
-```bash
-python3 scripts/read_azure.py --input tests/fixtures/defender-sample.json --out /tmp/defender-poc
-python3 scripts/collect_inspector.py --input-file tests/fixtures/inspector-debug.json --output /tmp/inspector-poc
-```
-
-A separate [private execution template](examples/private-execution/runtime-pilot.yml)
-documents how a future **operational MVP pilot** could test real AKS/EKS
-identity and policy decisions under read-only OIDC and Kubernetes RBAC.
-Do **not** upload live security findings into this public repository.
-
-**PoC conclusion:** the CI and synthetic correlation pipeline demonstrates
-technical feasibility. Live-cloud coverage, approved VEX provenance, policy
-calibration, dispositions and enforcement remain MVP work.
-
-
+## Policy files
 
 The single active EPSS amplifier is the `table` in
 [`policy/epss-amplifier.json`](policy/epss-amplifier.json).
