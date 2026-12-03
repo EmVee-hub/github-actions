@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Registry scanner findings for ONE image digest -> BOD 26-04 + EPSS -> CI admission.
+"""Registry scanner findings -> BOD 26-04 + EPSS -> admission.
 
 Provider-neutral evaluator shared by the Defender for Cloud and ECR actions.
-Collectors write a ``registry-findings/1.0`` document; this script enriches
+Collectors write a ``registry-findings/1.0`` document for one image digest, or
+a ``registry-findings-set/1.0`` document holding one such document per image
+(ECR running images). This script enriches
 each CVE from the complete CISA KEV catalog, FIRST EPSS and CISA-ADP SSVC,
 then applies the same policy files and CI gate as the Grype action:
 
@@ -26,6 +28,7 @@ from evaluate import apply_amp, load_policy, technical_impact
 from validate_vex import validate as validate_vex
 
 SCHEMA = "registry-findings/1.0"
+SET_SCHEMA = "registry-findings-set/1.0"
 CVE = re.compile(r"^CVE-\d{4}-\d{4,}$", re.IGNORECASE)
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 SCAN_STATES = ("COMPLETE", "NO_RESULTS", "INCOMPLETE")
@@ -59,6 +62,26 @@ def validate_document(doc: dict) -> dict:
             raise ValueError("Every finding needs a boolean 'active' provider state")
         if not isinstance(finding.get("related_ids", []), list) or not isinstance(finding.get("cvss_vectors", []), list):
             raise ValueError("related_ids and cvss_vectors must be arrays")
+    return doc
+
+
+def validate_finding_set(doc: dict) -> dict:
+    """A set of per-image registry-findings documents plus one overall scan state."""
+    if not isinstance(doc, dict) or doc.get("schema_version") != SET_SCHEMA:
+        raise ValueError(f"Expected a {SET_SCHEMA} document")
+    scan = doc.get("scan")
+    if not isinstance(scan, dict) or scan.get("state") not in SCAN_STATES:
+        raise ValueError("Findings set needs scan.state COMPLETE, NO_RESULTS or INCOMPLETE")
+    images = doc.get("images")
+    if not isinstance(images, list):
+        raise ValueError("Findings set needs an images array")
+    digests = set()
+    for image_doc in images:
+        validate_document(image_doc)
+        image_digest(str(image_doc.get("image")))
+        if image_doc["image_digest"] in digests:
+            raise ValueError("Findings set lists the same image digest twice")
+        digests.add(image_doc["image_digest"])
     return doc
 
 
@@ -294,23 +317,52 @@ def evaluate(doc: dict, image: str, exposure: str, intel: dict, vex: dict | None
     }
 
 
-def markdown_report(report: dict, title: str) -> str:
-    def esc(value):
-        return str(value if value not in (None, "") else "—").replace("|", "\\|").replace("\n", " ")
+def evaluate_set(doc: dict, exposure: str, intel: dict, vex: dict | None, policy_dir: Path) -> dict:
+    """Evaluate every image in a findings set; the worst admission wins."""
+    validate_finding_set(doc)
+    reports = [evaluate(image_doc, image_doc["image"], exposure, intel, vex, policy_dir)
+               for image_doc in doc["images"]]
+    admissions = Counter(r["admission"] for r in reports)
+    scan = doc["scan"]
+    if admissions["BLOCK"]:
+        admission = "BLOCK"
+    elif admissions["REVIEW_REQUIRED"] or scan["state"] != "COMPLETE":
+        admission = "REVIEW_REQUIRED"
+    else:
+        admission = "ALLOW"
+    reasons = []
+    if scan["state"] != "COMPLETE":
+        reasons.append("SCAN_" + scan["state"] + (": " + str(scan.get("detail")) if scan.get("detail") else ""))
+    return {
+        "schema_version": "registry-assessment-set/1.0",
+        "source": doc.get("source"),
+        "scope": doc.get("scope"),
+        "assessed_at": datetime.now(timezone.utc).isoformat(),
+        "scan": scan,
+        "exposure_input": exposure,
+        "admission_policy": ADMISSION_POLICY,
+        "admission": admission,
+        "admission_reasons": reasons,
+        "image_count": len(reports),
+        "image_admission_counts": dict(admissions),
+        "images": reports,
+        "warnings": [
+            "Only images with at least one finding are listed: a running image with no findings, "
+            "or one Inspector has not scanned, does not appear.",
+            *(reports[0]["warnings"] if reports else []),
+        ],
+    }
 
+
+def _esc(value) -> str:
+    return str(value if value not in (None, "") else "—").replace("|", "\\|").replace("\n", " ")
+
+
+def findings_table(report: dict) -> list[str]:
+    """Markdown table of one image's active findings, worst first."""
+    esc = _esc
     scan = report["scan"]
-    lines = [f"# {title}", "",
-             "- Image: `" + esc(report["image"]) + "`",
-             "- Scanner: `" + esc(report["source"]) + "` — scan state **" + esc(scan.get("state")) + "**"
-                 + (" (`" + esc(scan.get("provider_status")) + "`)" if scan.get("provider_status") else ""),
-             "- Exposure: `" + esc(report["exposure_input"]) + "` → PE=`" + esc(report["publicly_exposed"]) + "`",
-             "- Admission: **" + esc(report["admission"]) + "**"
-                 + ("; " + "; ".join(report["admission_reasons"]) if report["admission_reasons"] else ""),
-             "- Base model: `" + esc(report["model"]) + "`, EPSS amplifier: `" + esc(report["amplifier"]) + "`",
-             "- VEX-suppressed: " + str(report["vex_suppressed_count"])
-                 + ", provider-inactive (resolved/closed): " + str(report["provider_inactive_count"])
-                 + ", duplicates folded: " + str(report["duplicate_count"]), "",
-             "| CVE/advisory | Package | Installed | Fixed | Scanner severity | KEV | PE | Automatable | TI | EPSS bin | Base | Final | Admission / reason |",
+    lines = ["| CVE/advisory | Package | Installed | Fixed | Scanner severity | KEV | PE | Automatable | TI | EPSS bin | Base | Final | Admission / reason |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     order = {"BLOCK": 0, "REVIEW_REQUIRED": 1, "ALLOW": 2}
     for row in sorted(report["findings"], key=lambda r: (order.get(r["admission"], 3), str(r.get("cve")))):
@@ -323,32 +375,90 @@ def markdown_report(report: dict, title: str) -> str:
     if not report["findings"]:
         lines.append("| No active findings | — | — | — | — | — | — | — | — | — | — | — | "
                      + ("scan " + esc(scan.get("state")) if scan.get("state") != "COMPLETE" else "—") + " |")
-    lines += ["", "## VEX-suppressed findings", ""]
-    if report["vex_suppressed"]:
-        lines += ["| CVE | Package | VEX | Base | Final |", "|---|---|---|---|---|"]
-        for row in report["vex_suppressed"]:
-            lines.append("| " + " | ".join(esc(c) for c in [row.get("cve") or row.get("vulnerability_id"),
-                         row.get("package"), row.get("vex_reason"), row.get("base_outcome"),
-                         row.get("final_outcome")]) + " |")
-    else:
-        lines.append("_None._")
-    lines += ["", "## How to read this report", "",
-              "Final 3D/3DF → BLOCK. FSU/60D/14D → ALLOW. Missing CVE mapping, failed intelligence lookups "
-              "or an unfinished scan → REVIEW_REQUIRED. In `enforce` mode BLOCK and REVIEW_REQUIRED fail the step.",
-              "", "## Limits", ""] + ["- " + w for w in report["warnings"]]
+    return lines
+
+
+def vex_table(report: dict) -> list[str]:
+    """Markdown table of one image's VEX-suppressed findings."""
+    if not report["vex_suppressed"]:
+        return ["_None._"]
+    lines = ["| CVE | Package | VEX | Base | Final |", "|---|---|---|---|---|"]
+    for row in report["vex_suppressed"]:
+        lines.append("| " + " | ".join(_esc(c) for c in [row.get("cve") or row.get("vulnerability_id"),
+                     row.get("package"), row.get("vex_reason"), row.get("base_outcome"),
+                     row.get("final_outcome")]) + " |")
+    return lines
+
+
+HOW_TO_READ = ("Final 3D/3DF → BLOCK. FSU/60D/14D → ALLOW. Missing CVE mapping, failed intelligence lookups "
+               "or an unfinished scan → REVIEW_REQUIRED. In `enforce` mode BLOCK and REVIEW_REQUIRED fail the step.")
+
+
+def markdown_set_report(report: dict, title: str) -> str:
+    esc = _esc
+    scan = report["scan"]
+    lines = [f"# {title}", "",
+             "- Scope: " + esc(report.get("scope")),
+             "- Scanner: `" + esc(report["source"]) + "` — scan state **" + esc(scan.get("state")) + "**"
+                 + (" (`" + esc(scan.get("provider_status")) + "`)" if scan.get("provider_status") else ""),
+             "- Images with findings: " + str(report["image_count"]),
+             "- Admission (worst image): **" + esc(report["admission"]) + "**"
+                 + ("; " + "; ".join(report["admission_reasons"]) if report["admission_reasons"] else ""), "",
+             "| Image | Admission | BLOCK | REVIEW_REQUIRED | ALLOW | VEX-suppressed |",
+             "|---|---|---|---|---|---|"]
+    order = {"BLOCK": 0, "REVIEW_REQUIRED": 1, "ALLOW": 2}
+    images = sorted(report["images"], key=lambda r: (order.get(r["admission"], 3), r["image"]))
+    for image in images:
+        counts = image["admission_counts"]
+        lines.append("| `" + esc(image["image"]) + "` | **" + image["admission"] + "** | "
+                     + " | ".join(str(counts.get(k, 0)) for k in ("BLOCK", "REVIEW_REQUIRED", "ALLOW"))
+                     + " | " + str(image["vex_suppressed_count"]) + " |")
+    if not images:
+        lines.append("| No running images with findings | — | — | — | — | — |")
+    for image in images:
+        lines += ["", "## `" + esc(image["image"]) + "` — " + image["admission"], ""]
+        lines += findings_table(image)
+        lines += ["", "VEX-suppressed:", ""] + vex_table(image)
+    lines += ["", "## How to read this report", "", HOW_TO_READ, "", "## Limits", ""]
+    lines += ["- " + w for w in report["warnings"]]
+    return "\n".join(lines) + "\n"
+
+
+def markdown_report(report: dict, title: str) -> str:
+    esc = _esc
+    scan = report["scan"]
+    lines = [f"# {title}", "",
+             "- Image: `" + esc(report["image"]) + "`",
+             "- Scanner: `" + esc(report["source"]) + "` — scan state **" + esc(scan.get("state")) + "**"
+                 + (" (`" + esc(scan.get("provider_status")) + "`)" if scan.get("provider_status") else ""),
+             "- Exposure: `" + esc(report["exposure_input"]) + "` → PE=`" + esc(report["publicly_exposed"]) + "`",
+             "- Admission: **" + esc(report["admission"]) + "**"
+                 + ("; " + "; ".join(report["admission_reasons"]) if report["admission_reasons"] else ""),
+             "- Base model: `" + esc(report["model"]) + "`, EPSS amplifier: `" + esc(report["amplifier"]) + "`",
+             "- VEX-suppressed: " + str(report["vex_suppressed_count"])
+                 + ", provider-inactive (resolved/closed): " + str(report["provider_inactive_count"])
+                 + ", duplicates folded: " + str(report["duplicate_count"]), ""]
+    lines += findings_table(report)
+    lines += ["", "## VEX-suppressed findings", ""] + vex_table(report)
+    lines += ["", "## How to read this report", "", HOW_TO_READ, "", "## Limits", ""]
+    lines += ["- " + w for w in report["warnings"]]
     return "\n".join(lines) + "\n"
 
 
 def fetch_intel(doc: dict) -> dict:
+    """One KEV/EPSS/SSVC snapshot for every active CVE (all images of a set)."""
     from fetch_runtime_intel import fetch_snapshot  # network access only when needed
-    cves = sorted({c for f in doc["findings"] if f["active"] and (c := select_cve(f))})
+    image_docs = doc["images"] if doc.get("schema_version") == SET_SCHEMA else [doc]
+    cves = sorted({c for image_doc in image_docs for f in image_doc["findings"]
+                   if f["active"] and (c := select_cve(f))})
     return fetch_snapshot(cves)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--findings", type=Path, required=True, help="registry-findings/1.0 JSON")
-    parser.add_argument("--image", required=True, help="Digest-pinned image reference")
+    parser.add_argument("--findings", type=Path, required=True,
+                        help="registry-findings/1.0 or registry-findings-set/1.0 JSON")
+    parser.add_argument("--image", help="Digest-pinned image reference (single-image documents only)")
     parser.add_argument("--exposure", choices=("public", "internal", "unknown"), default="unknown")
     parser.add_argument("--vex", type=Path, help="Optional OpenVEX document")
     parser.add_argument("--policy-dir", type=Path, default=Path(__file__).resolve().parents[1] / "policy")
@@ -358,7 +468,14 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--markdown", type=Path, required=True)
     args = parser.parse_args()
-    doc = validate_document(json.loads(args.findings.read_text(encoding="utf-8")))
+    doc = json.loads(args.findings.read_text(encoding="utf-8"))
+    is_set = isinstance(doc, dict) and doc.get("schema_version") == SET_SCHEMA
+    if is_set:
+        validate_finding_set(doc)
+    else:
+        validate_document(doc)
+        if not args.image:
+            parser.error("--image is required for a single-image registry-findings document")
     vex = None
     if args.vex:
         validate_vex(args.vex)
@@ -366,9 +483,14 @@ def main() -> None:
     intel = json.loads(args.intel.read_text(encoding="utf-8")) if args.intel else fetch_intel(doc)
     if args.intel_output:
         args.intel_output.write_text(json.dumps(intel, indent=2) + "\n", encoding="utf-8")
-    report = evaluate(doc, args.image, args.exposure, intel, vex, args.policy_dir)
+    if is_set:
+        report = evaluate_set(doc, args.exposure, intel, vex, args.policy_dir)
+        markdown = markdown_set_report(report, args.title)
+    else:
+        report = evaluate(doc, args.image, args.exposure, intel, vex, args.policy_dir)
+        markdown = markdown_report(report, args.title)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    args.markdown.write_text(markdown_report(report, args.title), encoding="utf-8")
+    args.markdown.write_text(markdown, encoding="utf-8")
     print(report["admission"])
 
 

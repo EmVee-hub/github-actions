@@ -85,50 +85,51 @@ jobs:
           grep -q 'VEX-suppressed: 1' out/shadow/report.md
 
   ecr-action:
-    name: ECR scan action (offline fixtures)
+    name: ECR running images action (offline fixtures)
     runs-on: ubuntu-24.04
-    env:
-      # Fake digest: the action only accepts digest-pinned images.
-      TEST_IMAGE: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-image@sha256:0000000000000000000000000000000000000000000000000000000000000001
     timeout-minutes: 10
     steps:
       - name: Checkout sources
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Enhanced scan blocks (shadow)
-        id: enhanced
+      - name: Running images with an urgent CVE report BLOCK (shadow)
+        id: running
         uses: ./actions/ecr-scan
         with:
-          image: ${{ env.TEST_IMAGE }}
-          input-file: tests/fixtures/registry/ecr-enhanced-pages.json
+          region: eu-west-1
+          input-file: tests/fixtures/registry/inspector-running-findings.json
           intel-file: tests/fixtures/registry/intel.json
-          report-directory: out/enhanced
-      - name: Basic scan with non-CVE advisory needs review (shadow)
-        id: basic
+          vex-path: tests/fixtures/registry/test-image.openvex.json
+          report-directory: out/running
+      - name: No running images with findings is ALLOW
+        id: empty
         uses: ./actions/ecr-scan
         with:
-          image: ${{ env.TEST_IMAGE }}
-          input-file: tests/fixtures/registry/ecr-basic-complete.json
+          region: eu-west-1
+          input-file: tests/fixtures/registry/inspector-running-empty.json
           intel-file: tests/fixtures/registry/intel.json
-          report-directory: out/basic
-      - name: Unfinished scan fails in enforce mode
+          mode: enforce
+          report-directory: out/empty
+      - name: Enforce mode fails on BLOCK
         id: enforce
         continue-on-error: true
         uses: ./actions/ecr-scan
         with:
-          image: ${{ env.TEST_IMAGE }}
-          input-file: tests/fixtures/registry/ecr-in-progress.json
+          region: eu-west-1
+          input-file: tests/fixtures/registry/inspector-running-findings.json
           intel-file: tests/fixtures/registry/intel.json
           mode: enforce
           report-directory: out/enforce
       - name: Check outcomes
         env:
-          ENHANCED: ${{ steps.enhanced.outputs.admission }}
-          BASIC: ${{ steps.basic.outputs.admission }}
+          RUNNING: ${{ steps.running.outputs.admission }}
+          RUNNING_IMAGES: ${{ steps.running.outputs.image-count }}
+          EMPTY: ${{ steps.empty.outputs.admission }}
           ENFORCE: ${{ steps.enforce.outcome }}
         run: |
-          test "$ENHANCED" = BLOCK || { echo "expected enhanced BLOCK, got $ENHANCED"; exit 1; }
-          test "$BASIC" = REVIEW_REQUIRED || { echo "expected basic REVIEW_REQUIRED, got $BASIC"; exit 1; }
+          test "$RUNNING" = BLOCK || { echo "expected running BLOCK, got $RUNNING"; exit 1; }
+          test "$RUNNING_IMAGES" = 2 || { echo "expected 2 running images, got $RUNNING_IMAGES"; exit 1; }
+          test "$EMPTY" = ALLOW || { echo "expected empty ALLOW, got $EMPTY"; exit 1; }
           test "$ENFORCE" = failure || { echo "expected enforce failure, got $ENFORCE"; exit 1; }
-
+          grep -q 'VEX-suppressed' out/running/report.md

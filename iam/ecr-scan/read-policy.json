@@ -2,15 +2,9 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "ReadScanFindingsForCiRepository",
+      "Sid": "ReadInspectorFindingsAndEcrScanningStatus",
       "Effect": "Allow",
-      "Action": ["ecr:DescribeImageScanFindings", "ecr:StartImageScan"],
-      "Resource": "arn:aws:ecr:REGION:ACCOUNT_ID:repository/REPOSITORY"
-    },
-    {
-      "Sid": "EnhancedScanningFindings",
-      "Effect": "Allow",
-      "Action": ["inspector2:ListFindings"],
+      "Action": ["inspector2:ListFindings", "inspector2:BatchGetAccountStatus"],
       "Resource": "*"
     }
   ]

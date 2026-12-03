@@ -1,42 +1,32 @@
-name: Amazon ECR image policy scan
+name: Amazon ECR running images policy scan
 description: >-
-  Reads Amazon ECR image scan findings (basic scanning or enhanced scanning
-  by Amazon Inspector) for one digest-pinned image and evaluates them with the
-  shared CISA BOD 26-04 + EPSS policy. Requires AWS credentials
-  (aws-actions/configure-aws-credentials).
+  Lists Amazon Inspector findings for ECR images that are running now
+  (Inspector inUseCount >= 1) and evaluates every image with the shared
+  CISA BOD 26-04 + EPSS policy. For scheduled monitoring of what is deployed;
+  the pre-deploy gate is the Grype action in CI/CD. Requires AWS credentials
+  (aws-actions/configure-aws-credentials) and Inspector ECR scanning.
 inputs:
-  image:
-    description: 'Digest-pinned image, e.g. 123456789012.dkr.ecr.eu-west-1.amazonaws.com/app@sha256:<64 hex>'
-    required: true
   region:
-    description: Override the AWS region parsed from the image host
+    description: AWS region to read Inspector findings from, e.g. eu-west-1
+    required: true
+  repository:
+    description: Optional ECR repository name to limit the scan to
     required: false
     default: ''
   vex-path:
-    description: Optional OpenVEX JSON path in the caller repo
+    description: Optional OpenVEX JSON path in the caller repo (statements are scoped to image digests)
     required: false
     default: ''
   exposure:
-    description: 'public, internal, or unknown (unknown defaults to public)'
+    description: 'public, internal, or unknown (unknown defaults to public); applies to every image'
     required: false
     default: unknown
   mode:
-    description: 'shadow (report only) or enforce (fail on BLOCK / REVIEW_REQUIRED)'
+    description: 'shadow (report only) or enforce (fail when any image is BLOCK / REVIEW_REQUIRED)'
     required: false
     default: shadow
-  wait-minutes:
-    description: How long to wait for the ECR scan to finish (polls every 15 seconds)
-    required: false
-    default: '10'
-  start-scan:
-    description: >-
-      true calls start-image-scan first, for basic-scanning repositories
-      without scan-on-push. Errors (e.g. already scanned in the last 24 h,
-      or enhanced scanning) are recorded; the scan status still decides.
-    required: false
-    default: 'false'
   input-file:
-    description: Offline describe-image-scan-findings response (or list of pages) to replay (testing)
+    description: Offline inspector2 list-findings response (or list of pages) to replay (testing)
     required: false
     default: ''
   intel-file:
@@ -49,8 +39,11 @@ inputs:
     default: security-reports/ecr
 outputs:
   admission:
-    description: ALLOW, BLOCK or REVIEW_REQUIRED
+    description: 'Worst admission across running images: ALLOW, BLOCK or REVIEW_REQUIRED'
     value: ${{ steps.scan.outputs.admission }}
+  image-count:
+    description: Number of running images with at least one finding
+    value: ${{ steps.scan.outputs.image_count }}
   report-json:
     description: Path to machine-readable decision report
     value: ${{ steps.scan.outputs.report_json }}
@@ -63,13 +56,11 @@ runs:
     - id: scan
       shell: bash
       env:
-        INPUT_IMAGE: ${{ inputs.image }}
         INPUT_REGION: ${{ inputs.region }}
+        INPUT_REPOSITORY: ${{ inputs.repository }}
         INPUT_VEX_PATH: ${{ inputs.vex-path }}
         INPUT_EXPOSURE: ${{ inputs.exposure }}
         INPUT_MODE: ${{ inputs.mode }}
-        INPUT_WAIT_MINUTES: ${{ inputs.wait-minutes }}
-        INPUT_START_SCAN: ${{ inputs.start-scan }}
         INPUT_FILE: ${{ inputs.input-file }}
         INPUT_INTEL_FILE: ${{ inputs.intel-file }}
         REPORT_DIR: ${{ inputs.report-directory }}

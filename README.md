@@ -107,24 +107,24 @@ RBAC, the 2026 data model and the open field-path checks.
 
 ## Action: `actions/ecr-scan`
 
-A separate CI gate that does not use Grype. It reads **Amazon ECR image scan**
-findings for one digest-pinned image, from basic scanning or enhanced scanning
-by Amazon Inspector. It scores them with the same BOD 26-04 + EPSS policy and
-ALLOW / BLOCK / REVIEW_REQUIRED gate. It waits for the scan to finish, and an
-unfinished or failed scan means **REVIEW_REQUIRED**. Needs
-`aws-actions/configure-aws-credentials` and
+Scheduled monitoring of **ECR images that are running now**. It lists
+**Amazon Inspector** findings for images in use (`ecrImageInUseCount >= 1`)
+and scores every image with the same BOD 26-04 + EPSS policy. The result is
+the worst image: ALLOW / BLOCK / REVIEW_REQUIRED. The pre-deploy gate stays the
+Grype action in CI/CD. If Inspector ECR scanning is not enabled, the result is
+**REVIEW_REQUIRED**. Needs `aws-actions/configure-aws-credentials` and
 [`iam/ecr-scan/read-policy.json`](iam/ecr-scan/read-policy.json).
 
 ```yaml
 - uses: EmVee-hub/github-actions/actions/ecr-scan@<reviewed-sha>
   with:
-    image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/app@${{ steps.push.outputs.digest }}
+    region: eu-west-1
     vex-path: vex/openvex.json
     mode: shadow
 ```
 
-See [ECR scan action](docs/ecr-scan.md) for inputs, IAM, scan statuses and
-open checks.
+See [ECR scan action](docs/ecr-scan.md) for inputs, IAM, the query and its
+limits.
 [Call graph and resources](docs/registry-scan-call-graph.md) covers both registry actions.
 
 ## CISA Vulnrichment
