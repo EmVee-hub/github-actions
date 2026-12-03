@@ -65,3 +65,49 @@ jobs:
           test "$SHADOW" = BLOCK || { echo "expected shadow BLOCK, got $SHADOW"; exit 1; }
           test "$ENFORCE" = failure || { echo "expected enforce failure, got $ENFORCE"; exit 1; }
           grep -q 'VEX-suppressed: 1' out/shadow/report.md
+
+  ecr-action:
+    name: ECR scan action (offline fixtures)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Enhanced scan blocks (shadow)
+        id: enhanced
+        uses: ./actions/ecr-scan
+        with:
+          image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/payments-api@sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c
+          input-file: tests/fixtures/registry/ecr-enhanced-pages.json
+          intel-file: tests/fixtures/registry/intel.json
+          report-directory: out/enhanced
+      - name: Basic scan with non-CVE advisory needs review (shadow)
+        id: basic
+        uses: ./actions/ecr-scan
+        with:
+          image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/payments-api@sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c
+          input-file: tests/fixtures/registry/ecr-basic-complete.json
+          intel-file: tests/fixtures/registry/intel.json
+          report-directory: out/basic
+      - name: Unfinished scan fails in enforce mode
+        id: enforce
+        continue-on-error: true
+        uses: ./actions/ecr-scan
+        with:
+          image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/payments-api@sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c
+          input-file: tests/fixtures/registry/ecr-in-progress.json
+          intel-file: tests/fixtures/registry/intel.json
+          mode: enforce
+          report-directory: out/enforce
+      - name: Check outcomes
+        env:
+          ENHANCED: ${{ steps.enhanced.outputs.admission }}
+          BASIC: ${{ steps.basic.outputs.admission }}
+          ENFORCE: ${{ steps.enforce.outcome }}
+        run: |
+          test "$ENHANCED" = BLOCK || { echo "expected enhanced BLOCK, got $ENHANCED"; exit 1; }
+          test "$BASIC" = REVIEW_REQUIRED || { echo "expected basic REVIEW_REQUIRED, got $BASIC"; exit 1; }
+          test "$ENFORCE" = failure || { echo "expected enforce failure, got $ENFORCE"; exit 1; }
+

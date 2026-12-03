@@ -1,0 +1,76 @@
+name: Amazon ECR image policy scan
+description: >-
+  Reads Amazon ECR image scan findings (basic scanning or enhanced scanning
+  by Amazon Inspector) for one digest-pinned image and evaluates them with the
+  shared CISA BOD 26-04 + EPSS policy. Requires AWS credentials
+  (aws-actions/configure-aws-credentials).
+inputs:
+  image:
+    description: 'Digest-pinned image, e.g. 123456789012.dkr.ecr.eu-west-1.amazonaws.com/app@sha256:<64 hex>'
+    required: true
+  region:
+    description: Override the AWS region parsed from the image host
+    required: false
+    default: ''
+  vex-path:
+    description: Optional OpenVEX JSON path in the caller repo
+    required: false
+    default: ''
+  exposure:
+    description: 'public, internal, or unknown (unknown defaults to public)'
+    required: false
+    default: unknown
+  mode:
+    description: 'shadow (report only) or enforce (fail on BLOCK / REVIEW_REQUIRED)'
+    required: false
+    default: shadow
+  wait-minutes:
+    description: How long to wait for the ECR scan to finish (polls every 15 seconds)
+    required: false
+    default: '10'
+  start-scan:
+    description: >-
+      true calls start-image-scan first, for basic-scanning repositories
+      without scan-on-push. Errors (e.g. already scanned in the last 24 h,
+      or enhanced scanning) are recorded; the scan status still decides.
+    required: false
+    default: 'false'
+  input-file:
+    description: Offline describe-image-scan-findings response (or list of pages) to replay (testing)
+    required: false
+    default: ''
+  intel-file:
+    description: Offline KEV/EPSS/SSVC snapshot instead of live lookups (testing / replay)
+    required: false
+    default: ''
+  report-directory:
+    description: Output folder relative to the checkout, or absolute path
+    required: false
+    default: security-reports/ecr
+outputs:
+  admission:
+    description: ALLOW, BLOCK or REVIEW_REQUIRED
+    value: ${{ steps.scan.outputs.admission }}
+  report-json:
+    description: Path to machine-readable decision report
+    value: ${{ steps.scan.outputs.report_json }}
+  report-markdown:
+    description: Path to Markdown decision report
+    value: ${{ steps.scan.outputs.report_markdown }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        INPUT_IMAGE: ${{ inputs.image }}
+        INPUT_REGION: ${{ inputs.region }}
+        INPUT_VEX_PATH: ${{ inputs.vex-path }}
+        INPUT_EXPOSURE: ${{ inputs.exposure }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_WAIT_MINUTES: ${{ inputs.wait-minutes }}
+        INPUT_START_SCAN: ${{ inputs.start-scan }}
+        INPUT_FILE: ${{ inputs.input-file }}
+        INPUT_INTEL_FILE: ${{ inputs.intel-file }}
+        REPORT_DIR: ${{ inputs.report-directory }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

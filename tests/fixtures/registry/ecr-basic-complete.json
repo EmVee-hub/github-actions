@@ -1,0 +1,84 @@
+{
+  "registryId": "123456789012",
+  "repositoryName": "payments-api",
+  "imageId": {
+    "imageDigest": "sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c",
+    "imageTag": "synthetic"
+  },
+  "imageScanStatus": {
+    "status": "COMPLETE",
+    "description": "The scan was completed successfully."
+  },
+  "imageScanFindings": {
+    "imageScanCompletedAt": "2026-12-03T00:00:00+00:00",
+    "vulnerabilitySourceUpdatedAt": "2026-12-02T00:00:00+00:00",
+    "findingSeverityCounts": {
+      "HIGH": 1,
+      "MEDIUM": 1,
+      "LOW": 1
+    },
+    "findings": [
+      {
+        "name": "CVE-2026-2001",
+        "uri": "https://example.invalid/CVE-2026-2001",
+        "severity": "HIGH",
+        "attributes": [
+          {
+            "key": "package_version",
+            "value": "8.5.0-2"
+          },
+          {
+            "key": "package_name",
+            "value": "curl"
+          },
+          {
+            "key": "CVSS3_VECTOR",
+            "value": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+          },
+          {
+            "key": "CVSS3_SCORE",
+            "value": "9.8"
+          }
+        ]
+      },
+      {
+        "name": "CVE-2026-2002",
+        "uri": "https://example.invalid/CVE-2026-2002",
+        "severity": "MEDIUM",
+        "attributes": [
+          {
+            "key": "package_version",
+            "value": "1.2.13"
+          },
+          {
+            "key": "package_name",
+            "value": "zlib"
+          },
+          {
+            "key": "CVSS2_VECTOR",
+            "value": "AV:N/AC:L/Au:N/C:P/I:P/A:N"
+          },
+          {
+            "key": "CVSS3_VECTOR",
+            "value": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+          }
+        ]
+      },
+      {
+        "name": "ALAS2-2026-9999",
+        "uri": "https://example.invalid/ALAS2-2026-9999",
+        "severity": "LOW",
+        "attributes": [
+          {
+            "key": "package_version",
+            "value": "1.0"
+          },
+          {
+            "key": "package_name",
+            "value": "synthetic-lib"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "registryId": "123456789012",
+  "repositoryName": "payments-api",
+  "imageId": {
+    "imageDigest": "sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c",
+    "imageTag": "synthetic"
+  },
+  "imageScanStatus": {
+    "status": "IN_PROGRESS",
+    "description": "Scan in progress"
+  },
+  "imageScanFindings": {}
+}
