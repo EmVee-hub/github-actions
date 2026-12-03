@@ -179,7 +179,7 @@ scan_images() {
   done < <(python3 "$RUNNING_IMAGES" refs --images "$REPORT_DIR/images.json")
 }
 
-# CISA-ADP SSVC for every CVE of every image, looked up once.
+# CISA-ADP SSVC for every CVE of every image, looked up once, 8 at a time.
 fetch_ssvc_data() {
   if [[ -n "$VULNRICHMENT_FILE" ]]; then
     cp "$(path_in_caller_workspace "$VULNRICHMENT_FILE")" "$REPORT_DIR/vulnrichment.json"
@@ -188,7 +188,8 @@ fetch_ssvc_data() {
   python3 "$RUNNING_IMAGES" merge --scans-dir "$REPORT_DIR/images" --output "$REPORT_DIR/all-matches.json"
   python3 "$ACTION_REPO_ROOT/scripts/fetch_vulnrichment.py" \
     --input "$REPORT_DIR/all-matches.json" \
-    --output "$REPORT_DIR/vulnrichment.json"
+    --output "$REPORT_DIR/vulnrichment.json" \
+    --workers 8
 }
 
 # The same evaluator as grype-policy-scan, once per scanned image.

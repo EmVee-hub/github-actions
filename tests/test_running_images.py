@@ -59,6 +59,23 @@ class ListTests(unittest.TestCase):
         self.assertEqual(len(doc["images"]), 7)
         self.assertIn(f"docker.io/library/test-sidecar@{digest(4)}", [i["image"] for i in doc["images"]])
 
+    def test_short_image_name_uses_the_full_name_from_image_id(self):
+        def pod(name, image, image_id):
+            return {"metadata": {"namespace": "shop", "name": name},
+                    "spec": {"containers": [{"name": "app", "image": image}]},
+                    "status": {"phase": "Running", "containerStatuses": [
+                        {"name": "app", "image": image, "imageID": image_id,
+                         "state": {"running": {"startedAt": "2026-12-01T00:00:00Z"}}}]}}
+        pods = {"items": [
+            pod("test-sidecar-1", "test-sidecar:1.0", f"docker.io/library/test-sidecar@{digest(4)}"),
+            pod("test-debug-1", "test-debug:1.0", f"containerd://{digest(8)}"),
+        ]}
+        doc = ri.list_images(pods, "EKS", "test-cluster", "eu-west-1", set())
+        self.assertEqual([i["image"] for i in doc["images"]],
+                         [f"docker.io/library/test-sidecar@{digest(4)}"])
+        self.assertEqual([u["workload"] for u in doc["unresolved_containers"]],
+                         ["shop/test-debug-1/app"])
+
     def test_excluded_namespaces(self):
         doc = aks_images({"kube-system", "tools"})
         self.assertEqual(len(doc["images"]), 4)

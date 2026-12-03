@@ -74,10 +74,21 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "AKS or EKS"):
             inv.parse_pods(POD, "unsupported", "cluster", ACCOUNT)
 
-    def test_missing_registry_unresolved(self):
+    def test_short_name_resolved_from_image_id(self):
+        """The registry comes from the runtime's imageID, never an assumed Docker Hub."""
         payload = __import__("copy").deepcopy(POD)
         payload["items"][0]["spec"]["containers"][0]["image"] = "nginx:latest"
         payload["items"][0]["status"]["containerStatuses"][0]["image"] = "nginx:latest"
+        x = inv.parse_pods(payload, "EKS", "eks-demo", ACCOUNT, "eu-north-1")
+        self.assertEqual([(w["registry"], w["repository"]) for w in x["workloads"]],
+                         [("123456789012.dkr.ecr.eu-north-1.amazonaws.com", "payments/api")])
+
+    def test_missing_registry_unresolved(self):
+        payload = __import__("copy").deepcopy(POD)
+        payload["items"][0]["spec"]["containers"][0]["image"] = "nginx:latest"
+        status = payload["items"][0]["status"]["containerStatuses"][0]
+        status["image"] = "nginx:latest"
+        status["imageID"] = "sha256:" + "a" * 64
         x = inv.parse_pods(payload, "EKS", "eks-demo", ACCOUNT, "eu-north-1")
         self.assertFalse(x["workloads"])
         self.assertEqual(len(x["unresolved"]), 1)

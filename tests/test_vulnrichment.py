@@ -77,6 +77,13 @@ class VulnrichmentTests(unittest.TestCase):
         self.assertEqual(seen, [CVE])
         self.assertEqual(result["counts"], {"NO_SSVC": 1})
 
+    def test_parallel_lookups_keep_every_cve(self):
+        cves = [f"CVE-2026-{n}" for n in range(1001, 1041)]
+        data = {"matches": [{"vulnerability": {"id": cve}} for cve in cves]}
+        result = fv.collect(data, getter=lambda cve: {"status": "NO_SSVC", "cve": cve}, workers=8)
+        self.assertEqual(list(result["cves"]), sorted(cves))
+        self.assertTrue(all(result["cves"][cve]["cve"] == cve for cve in cves))
+
     def test_404_vs_503(self):
         with patch.object(fv.urllib.request, "urlopen",
                           side_effect=HTTPError("url", 404, "missing", None, None)):
