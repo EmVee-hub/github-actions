@@ -6,6 +6,8 @@ uses the same CISA BOD 26-04 + EPSS policy and the same ALLOW / BLOCK /
 REVIEW_REQUIRED gate as `actions/grype-policy-scan` and
 `actions/defender-cloud-scan`. It is a separate action: it does not run Grype.
 
+Function call graph and every resource it uses: [registry-scan-call-graph.md](registry-scan-call-graph.md).
+
 ## Usage
 
 ```yaml

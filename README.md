@@ -107,6 +107,7 @@ unfinished or failed scan means **REVIEW_REQUIRED**. Needs
 
 See [ECR scan action](docs/ecr-scan.md) for inputs, IAM, scan statuses and
 open checks.
+[Call graph and resources](docs/registry-scan-call-graph.md) covers both registry actions.
 
 ## CISA Vulnrichment
 
