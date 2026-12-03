@@ -1,9 +1,9 @@
 [
   {
     "registryId": "123456789012",
-    "repositoryName": "payments-api",
+    "repositoryName": "test-image",
     "imageId": {
-      "imageDigest": "sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c",
+      "imageDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
       "imageTag": "synthetic"
     },
     "imageScanStatus": {
@@ -45,7 +45,7 @@
           },
           "resources": [
             {
-              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/payments-api/sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c",
+              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/test-image/sha256:0000000000000000000000000000000000000000000000000000000000000001",
               "type": "AWS_ECR_CONTAINER_IMAGE"
             }
           ]
@@ -56,9 +56,9 @@
   },
   {
     "registryId": "123456789012",
-    "repositoryName": "payments-api",
+    "repositoryName": "test-image",
     "imageId": {
-      "imageDigest": "sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c",
+      "imageDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
       "imageTag": "synthetic"
     },
     "imageScanStatus": {
@@ -101,7 +101,7 @@
           },
           "resources": [
             {
-              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/payments-api/sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c",
+              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/test-image/sha256:0000000000000000000000000000000000000000000000000000000000000001",
               "type": "AWS_ECR_CONTAINER_IMAGE"
             }
           ]
@@ -137,7 +137,7 @@
           },
           "resources": [
             {
-              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/payments-api/sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c",
+              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/test-image/sha256:0000000000000000000000000000000000000000000000000000000000000001",
               "type": "AWS_ECR_CONTAINER_IMAGE"
             }
           ]
@@ -173,7 +173,7 @@
           },
           "resources": [
             {
-              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/payments-api/sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c",
+              "id": "arn:aws:ecr:eu-west-1:123456789012:repository/test-image/sha256:0000000000000000000000000000000000000000000000000000000000000001",
               "type": "AWS_ECR_CONTAINER_IMAGE"
             }
           ]

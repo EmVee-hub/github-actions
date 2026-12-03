@@ -72,6 +72,9 @@ jobs:
   ecr-action:
     name: ECR scan action (offline fixtures)
     runs-on: ubuntu-24.04
+    env:
+      # Fake digest: the action only accepts digest-pinned images.
+      TEST_IMAGE: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-image@sha256:0000000000000000000000000000000000000000000000000000000000000001
     timeout-minutes: 10
     steps:
       - name: Checkout sources
@@ -82,7 +85,7 @@ jobs:
         id: enhanced
         uses: ./actions/ecr-scan
         with:
-          image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/payments-api@sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c
+          image: ${{ env.TEST_IMAGE }}
           input-file: tests/fixtures/registry/ecr-enhanced-pages.json
           intel-file: tests/fixtures/registry/intel.json
           report-directory: out/enhanced
@@ -90,7 +93,7 @@ jobs:
         id: basic
         uses: ./actions/ecr-scan
         with:
-          image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/payments-api@sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c
+          image: ${{ env.TEST_IMAGE }}
           input-file: tests/fixtures/registry/ecr-basic-complete.json
           intel-file: tests/fixtures/registry/intel.json
           report-directory: out/basic
@@ -99,7 +102,7 @@ jobs:
         continue-on-error: true
         uses: ./actions/ecr-scan
         with:
-          image: 123456789012.dkr.ecr.eu-west-1.amazonaws.com/payments-api@sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c
+          image: ${{ env.TEST_IMAGE }}
           input-file: tests/fixtures/registry/ecr-in-progress.json
           intel-file: tests/fixtures/registry/intel.json
           mode: enforce

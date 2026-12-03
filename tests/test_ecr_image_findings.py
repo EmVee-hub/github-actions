@@ -11,8 +11,8 @@ import ecr_image_findings as eif
 import registry_assess as ra
 
 FIX = ROOT / "tests/fixtures/registry"
-DIGEST = "sha256:" + "4f1c" * 16
-IMAGE = "123456789012.dkr.ecr.eu-west-1.amazonaws.com/payments-api@" + DIGEST
+DIGEST = "sha256:" + "0" * 63 + "1"  # obviously fake test digest
+IMAGE = "123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-image@" + DIGEST
 INTEL = json.loads((FIX / "intel.json").read_text())
 
 
@@ -57,11 +57,11 @@ class EcrImageFindingsTests(unittest.TestCase):
 
     def test_parse_image(self):
         self.assertEqual(eif.parse_image(IMAGE), {"account": "123456789012", "region": "eu-west-1",
-                                                  "repository": "payments-api", "digest": DIGEST})
+                                                  "repository": "test-image", "digest": DIGEST})
         nested = "123456789012.dkr.ecr.us-gov-west-1.amazonaws.com/team/app@" + DIGEST
         self.assertEqual(eif.parse_image(nested)["repository"], "team/app")
-        for bad in ("123456789012.dkr.ecr.eu-west-1.amazonaws.com/payments-api:latest",
-                    "myacr.azurecr.io/payments-api@" + DIGEST, "payments-api@" + DIGEST):
+        for bad in ("123456789012.dkr.ecr.eu-west-1.amazonaws.com/test-image:latest",
+                    "myacr.azurecr.io/test-image@" + DIGEST, "test-image@" + DIGEST):
             with self.assertRaises(ValueError):
                 eif.parse_image(bad)
 
