@@ -8,6 +8,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -106,11 +107,14 @@ def fetch_one(cve: str, timeout: float = 8.0, retries: int = 2) -> dict:
     raise RuntimeError("Unexpected retry loop exit")
 
 
-def collect(data: dict, getter=fetch_one) -> dict:
+def collect(data: dict, getter=fetch_one, workers: int = 1) -> dict:
+    """One lookup per unique CVE. A whole cluster can have thousands of CVEs,
+    so the running-image scan looks them up several at a time."""
     if not isinstance(data, dict) or not isinstance(data.get("matches"), list):
         raise ValueError("Expected Grype matches array")
     cves = sorted({cve for match in data["matches"] if (cve := select_cve(match))})
-    results = {cve: getter(cve) for cve in cves}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = dict(zip(cves, pool.map(getter, cves)))
     return {
         "source": "CVE_SERVICES_CISA_ADP",
         "fetched_at": datetime.now(timezone.utc).isoformat(),
@@ -125,11 +129,13 @@ def main() -> None:
     p.add_argument("--output", required=True)
     p.add_argument("--timeout", type=float, default=8.0)
     p.add_argument("--retries", type=int, default=2)
+    p.add_argument("--workers", type=int, default=1, help="parallel lookups, 1..16")
     a = p.parse_args()
-    if a.timeout <= 0 or not 0 <= a.retries <= 5:
-        p.error("timeout must be positive; retries must be 0..5")
+    if a.timeout <= 0 or not 0 <= a.retries <= 5 or not 1 <= a.workers <= 16:
+        p.error("timeout must be positive; retries must be 0..5; workers must be 1..16")
     source = json.loads(Path(a.input).read_text(encoding="utf-8"))
-    result = collect(source, getter=lambda cve: fetch_one(cve, a.timeout, a.retries))
+    result = collect(source, getter=lambda cve: fetch_one(cve, a.timeout, a.retries),
+                     workers=a.workers)
     Path(a.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print("CISA Vulnrichment:", result["counts"])
 

@@ -25,13 +25,16 @@ flowchart LR
 1. **List images** (`scripts/running_images.py list`): `kubectl get pods
    --all-namespaces`, with a temporary kubeconfig. Only running containers
    count. Images are grouped by **digest**, so ten replicas are one scan.
+   A short name like `nginx:1.27` is scanned under the full name the
+   runtime reports (`docker.io/library/nginx@sha256:…`).
 2. **Log in** to every ACR (`az acr login`) and ECR (`aws ecr
    get-login-password | docker login`) that has a running image. Other
    registries are pulled anonymously.
 3. **Scan** each image with `grype registry:<image>@sha256:…`. The digest
    makes it the exact image that runs, and `--vex` applies your VEX file.
 4. **Score** each image with `scripts/evaluate.py`, the same evaluator and
-   policy as the CI action. SSVC is looked up once for all CVEs.
+   policy as the CI action. SSVC is looked up once per CVE for all images,
+   8 lookups at a time.
 5. **Combine** (`running_images.py summarize`): any BLOCK → **BLOCK**.
    Otherwise any REVIEW_REQUIRED → **REVIEW_REQUIRED**. That includes an
    image Grype couldn't pull, a container without a digest, and an empty
@@ -230,6 +233,9 @@ Outputs: `admission`, `image-count`, `report-json`, `report-markdown`.
 - Every running image is pulled once per run. Large clusters take longer and
   use registry bandwidth. Docker Hub limits anonymous pulls.
 - `exposure` applies to every image in the cluster.
+- Multi-arch images are scanned as `linux/amd64` (the runner's platform).
+  On arm64 nodes (Graviton) that's a sibling build of the same release: the
+  package versions are almost always the same, but not guaranteed.
 - Grype finds OS and language packages. Like any image scanner, it can't see
   software copied in without package metadata.
 

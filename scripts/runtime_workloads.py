@@ -80,6 +80,10 @@ def parse_pods(payload: dict, platform: str, cluster: str, scope: str,
                 image_id = c.get("imageID") or ""
                 digest = manifest_digest(image_id, image)
                 registry, repository = locator(image)
+                if not registry and "@sha256:" in image_id and not image_id.startswith("containerd://"):
+                    # A short name like "nginx:1.27": the runtime reports the
+                    # full name in imageID (docker.io/library/nginx@sha256:...).
+                    registry, repository = locator(image_id.removeprefix("docker-pullable://"))
                 entry = {
                     "platform": platform, "cluster": cluster,
                     "account_id": scope if platform == "EKS" else None,

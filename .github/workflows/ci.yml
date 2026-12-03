@@ -1,4 +1,4 @@
-name: Container security PoC CI
+name: CI
 
 # Unit and synthetic integration tests only: no credentials or live cloud access.
 on:
