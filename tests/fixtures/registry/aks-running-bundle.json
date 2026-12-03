@@ -1,0 +1,466 @@
+{
+  "_note": "Synthetic. pods = kubectl get pods -A -o json; defender.data = Resource Graph rows (SoftwareUpdate assessments) for subscription 11111111-1111-1111-1111-111111111111.",
+  "pods": {
+    "apiVersion": "v1",
+    "kind": "List",
+    "items": [
+      {
+        "metadata": {
+          "name": "test-image-7d9f-a",
+          "namespace": "shop",
+          "uid": "uid-test-image-7d9f-a"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "app",
+              "image": "example.azurecr.io/test-image:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "app",
+              "image": "example.azurecr.io/test-image:latest",
+              "imageID": "example.azurecr.io/test-image@sha256:0000000000000000000000000000000000000000000000000000000000000001",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-image-7d9f-b",
+          "namespace": "shop",
+          "uid": "uid-test-image-7d9f-b"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "app",
+              "image": "example.azurecr.io/test-image:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "app",
+              "image": "example.azurecr.io/test-image:latest",
+              "imageID": "example.azurecr.io/test-image@sha256:0000000000000000000000000000000000000000000000000000000000000001",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-worker-5c8b",
+          "namespace": "jobs",
+          "uid": "uid-test-worker-5c8b"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "worker",
+              "image": "example.azurecr.io/test-worker:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "worker",
+              "image": "example.azurecr.io/test-worker:latest",
+              "imageID": "example.azurecr.io/test-worker@sha256:0000000000000000000000000000000000000000000000000000000000000002",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-api-6f4d",
+          "namespace": "shop",
+          "uid": "uid-test-api-6f4d"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "api",
+              "image": "example.azurecr.io/test-api:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "api",
+              "image": "example.azurecr.io/test-api:latest",
+              "imageID": "example.azurecr.io/test-api@sha256:0000000000000000000000000000000000000000000000000000000000000003",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-sidecar-x",
+          "namespace": "monitoring",
+          "uid": "uid-test-sidecar-x"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "exporter",
+              "image": "docker.io/library/test-sidecar:1.0"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "exporter",
+              "image": "docker.io/library/test-sidecar:1.0",
+              "imageID": "docker.io/library/test-sidecar@sha256:0000000000000000000000000000000000000000000000000000000000000004",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "azure-cns-test",
+          "namespace": "kube-system",
+          "uid": "uid-azure-cns-test"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "cns",
+              "image": "mcr.microsoft.com/containernetworking/azure-cns:v1.6.0"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "cns",
+              "image": "mcr.microsoft.com/containernetworking/azure-cns:v1.6.0",
+              "imageID": "mcr.microsoft.com/containernetworking/azure-cns@sha256:0000000000000000000000000000000000000000000000000000000000000007",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-debug-1",
+          "namespace": "tools",
+          "uid": "uid-test-debug-1"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "shell",
+              "image": "example.azurecr.io/test-debug:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Running",
+          "containerStatuses": [
+            {
+              "name": "shell",
+              "image": "example.azurecr.io/test-debug:latest",
+              "imageID": "containerd://sha256:0000000000000000000000000000000000000000000000000000000000000008",
+              "state": {
+                "running": {
+                  "startedAt": "2026-12-03T06:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "metadata": {
+          "name": "test-migrate-done",
+          "namespace": "shop",
+          "uid": "uid-test-migrate-done"
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "migrate",
+              "image": "example.azurecr.io/test-migrate:latest"
+            }
+          ]
+        },
+        "status": {
+          "phase": "Succeeded",
+          "containerStatuses": [
+            {
+              "name": "migrate",
+              "image": "example.azurecr.io/test-migrate:latest",
+              "imageID": "example.azurecr.io/test-migrate@sha256:0000000000000000000000000000000000000000000000000000000000000009",
+              "state": {
+                "terminated": {
+                  "exitCode": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "defender": {
+    "data": [
+      {
+        "id": "/subscriptions/11111111-1111-1111-1111-111111111111/providers/Microsoft.Security/assessments/synthetic-openssl",
+        "name": "synthetic-openssl",
+        "subscriptionId": "11111111-1111-1111-1111-111111111111",
+        "resourceGroup": "rg-synthetic",
+        "properties": {
+          "displayName": "SYNTHETIC update openssl",
+          "metadata": {
+            "recommendationCategory": "SoftwareUpdate",
+            "severity": "Critical"
+          },
+          "status": {
+            "code": "Unhealthy"
+          },
+          "resourceDetails": {
+            "Source": "Azure",
+            "ResourceType": "container-image",
+            "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/example/repositories/test-image/images/sha256:0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "additionalData": {
+            "PackageName": "openssl",
+            "DetectedSoftwareVersions": [
+              "3.0.11-1"
+            ],
+            "FixedVersion": "3.0.15-1",
+            "CvesDetails": [
+              {
+                "CveId": "CVE-2026-1001",
+                "Severity": "Critical"
+              },
+              {
+                "CveId": "CVE-2026-1002",
+                "Severity": "Medium",
+                "Cvss": {
+                  "Version": "3.1",
+                  "Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "/subscriptions/11111111-1111-1111-1111-111111111111/providers/Microsoft.Security/assessments/synthetic-zlib",
+        "name": "synthetic-zlib",
+        "subscriptionId": "11111111-1111-1111-1111-111111111111",
+        "resourceGroup": "rg-synthetic",
+        "properties": {
+          "displayName": "SYNTHETIC update zlib",
+          "metadata": {
+            "recommendationCategory": "SoftwareUpdate",
+            "severity": "High"
+          },
+          "status": {
+            "code": "Unhealthy"
+          },
+          "resourceDetails": {
+            "Source": "Azure",
+            "ResourceType": "container-image",
+            "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/example/repositories/test-image/images/sha256:0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "additionalData": {
+            "PackageName": "zlib",
+            "DetectedSoftwareVersions": [
+              "1.2.13"
+            ],
+            "FixedVersion": "1.3.1",
+            "CvesDetails": "[{\"CveId\": \"CVE-2026-1003\"}]"
+          }
+        }
+      },
+      {
+        "id": "/subscriptions/11111111-1111-1111-1111-111111111111/providers/Microsoft.Security/assessments/synthetic-curl",
+        "name": "synthetic-curl",
+        "subscriptionId": "11111111-1111-1111-1111-111111111111",
+        "resourceGroup": "rg-synthetic",
+        "properties": {
+          "displayName": "SYNTHETIC update curl",
+          "metadata": {
+            "recommendationCategory": "SoftwareUpdate",
+            "severity": "High"
+          },
+          "status": {
+            "code": "Healthy"
+          },
+          "resourceDetails": {
+            "Source": "Azure",
+            "ResourceType": "container-image",
+            "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/example/repositories/test-image/images/sha256:0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "additionalData": {
+            "PackageName": "curl",
+            "DetectedSoftwareVersions": [
+              "8.5.0"
+            ],
+            "FixedVersion": "8.5.0",
+            "CvesDetails": [
+              {
+                "CveId": "CVE-2026-1004"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "/subscriptions/11111111-1111-1111-1111-111111111111/providers/Microsoft.Security/assessments/synthetic-worker-curl",
+        "name": "synthetic-worker-curl",
+        "subscriptionId": "11111111-1111-1111-1111-111111111111",
+        "resourceGroup": "rg-synthetic",
+        "properties": {
+          "displayName": "SYNTHETIC update curl",
+          "metadata": {
+            "recommendationCategory": "SoftwareUpdate",
+            "severity": "High"
+          },
+          "status": {
+            "code": "Unhealthy"
+          },
+          "resourceDetails": {
+            "Source": "Azure",
+            "ResourceType": "container-image",
+            "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/example/repositories/test-worker/images/sha256:0000000000000000000000000000000000000000000000000000000000000002"
+          },
+          "additionalData": {
+            "PackageName": "curl",
+            "DetectedSoftwareVersions": [
+              "8.5.0-1"
+            ],
+            "FixedVersion": "8.11.1-1",
+            "CvesDetails": [
+              {
+                "CveId": "CVE-2026-2001",
+                "Severity": "High"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "/subscriptions/11111111-1111-1111-1111-111111111111/providers/Microsoft.Security/assessments/synthetic-openssl-runtime",
+        "name": "synthetic-openssl-runtime",
+        "subscriptionId": "11111111-1111-1111-1111-111111111111",
+        "resourceGroup": "rg-synthetic",
+        "properties": {
+          "displayName": "SYNTHETIC update openssl",
+          "metadata": {
+            "recommendationCategory": "SoftwareUpdate",
+            "severity": "Medium"
+          },
+          "status": {
+            "code": "Unhealthy"
+          },
+          "resourceDetails": {
+            "Source": "Azure",
+            "ResourceType": "container-image",
+            "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/example/repositories/test-image/images/sha256:0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "additionalData": {
+            "PackageName": "openssl",
+            "DetectedSoftwareVersions": [
+              "3.0.11-1"
+            ],
+            "FixedVersion": "3.0.15-1",
+            "CvesDetails": [
+              {
+                "CveId": "CVE-2026-1002"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "/subscriptions/11111111-1111-1111-1111-111111111111/providers/Microsoft.Security/assessments/synthetic-not-running",
+        "name": "synthetic-not-running",
+        "subscriptionId": "11111111-1111-1111-1111-111111111111",
+        "resourceGroup": "rg-synthetic",
+        "properties": {
+          "displayName": "SYNTHETIC update openssl",
+          "metadata": {
+            "recommendationCategory": "SoftwareUpdate",
+            "severity": "Critical"
+          },
+          "status": {
+            "code": "Unhealthy"
+          },
+          "resourceDetails": {
+            "Source": "Azure",
+            "ResourceType": "container-image",
+            "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-synthetic/providers/Microsoft.ContainerRegistry/registries/example/repositories/test-old/images/sha256:9999999999999999999999999999999999999999999999999999999999999999"
+          },
+          "additionalData": {
+            "PackageName": "openssl",
+            "DetectedSoftwareVersions": [
+              "3.0.11-1"
+            ],
+            "FixedVersion": "3.0.15-1",
+            "CvesDetails": [
+              {
+                "CveId": "CVE-2026-1001",
+                "Severity": "Critical"
+              },
+              {
+                "CveId": "CVE-2026-1002",
+                "Severity": "Medium",
+                "Cvss": {
+                  "Version": "3.1",
+                  "Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

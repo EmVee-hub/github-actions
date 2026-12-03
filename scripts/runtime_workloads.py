@@ -105,6 +105,33 @@ def parse_pods(payload: dict, platform: str, cluster: str, scope: str,
 
 
 
+def running_images(pods: dict, platform: str, cluster: str, scope: str, region: str | None,
+                   excluded_namespaces: set[str]) -> tuple[dict[str, dict], list[dict]]:
+    """Unique running images by registry digest, with every container using each one.
+
+    Returns ({digest: image}, unresolved): containers without a safe registry
+    digest are returned separately so callers can report them, never join them.
+    """
+    observation = parse_pods(pods, platform, cluster, scope, region)
+    images: dict[str, dict] = {}
+    for container in observation["workloads"]:
+        if container["namespace"] in excluded_namespaces:
+            continue
+        digest = container["image_digest"]
+        image = images.setdefault(digest, {
+            "image": f"{container['registry']}/{container['repository']}@{digest}",
+            "image_digest": digest,
+            "registry": container["registry"],
+            "repository": container["repository"],
+            "workloads": [],
+        })
+        image["workloads"].append(f"{container['namespace']}/{container['workload']}/{container['container']}")
+    unresolved = [{"workload": f"{c['namespace']}/{c['workload']}/{c['container']}",
+                   "image": c["image"], "reason": c["reason"]}
+                  for c in observation["unresolved"] if c["namespace"] not in excluded_namespaces]
+    return images, unresolved
+
+
 def command(*argv: str) -> dict:
     result = subprocess.run(argv, capture_output=True, text=True, check=True, timeout=180)
     return json.loads(result.stdout)

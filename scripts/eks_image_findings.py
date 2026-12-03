@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from registry_assess import SCHEMA, SET_SCHEMA
-from runtime_workloads import parse_pods
+from runtime_workloads import running_images
 
 SOURCE = "AWS_INSPECTOR_EKS_RUNNING"
 ECR_HOST = re.compile(r"^(?P<account>\d{12})\.dkr\.ecr(?:-fips)?\.(?P<region>[a-z0-9-]+)\.amazonaws\.com(?:\.cn)?$")
@@ -72,28 +72,13 @@ def read_cluster_pods(cluster: str, region: str) -> dict:
 
 # --- Running images ----------------------------------------------------------
 
-def running_images(pods: dict, cluster: str, region: str, excluded_namespaces: set[str]) -> tuple[dict, list]:
-    """Unique running images by digest, with every container that uses them."""
-    observation = parse_pods(pods, "EKS", cluster, "", region)
-    images: dict[str, dict] = {}
-    for container in observation["workloads"]:
-        if container["namespace"] in excluded_namespaces:
-            continue
-        digest = container["image_digest"]
-        ecr = ECR_HOST.fullmatch(container["registry"])
-        image = images.setdefault(digest, {
-            "image": f"{container['registry']}/{container['repository']}@{digest}",
-            "image_digest": digest,
-            "registry": container["registry"],
-            "repository": container["repository"],
-            "ecr_account": ecr.group("account") if ecr else None,
-            "ecr_region": ecr.group("region") if ecr else None,
-            "workloads": [],
-        })
-        image["workloads"].append(f"{container['namespace']}/{container['workload']}/{container['container']}")
-    unresolved = [{"workload": f"{c['namespace']}/{c['workload']}/{c['container']}",
-                   "image": c["image"], "reason": c["reason"]}
-                  for c in observation["unresolved"] if c["namespace"] not in excluded_namespaces]
+def running_ecr_images(pods: dict, cluster: str, region: str, excluded_namespaces: set[str]) -> tuple[dict, list]:
+    """Every running image by digest; ECR images also get their account and region."""
+    images, unresolved = running_images(pods, "EKS", cluster, "", region, excluded_namespaces)
+    for image in images.values():
+        ecr = ECR_HOST.fullmatch(image["registry"])
+        image["ecr_account"] = ecr.group("account") if ecr else None
+        image["ecr_region"] = ecr.group("region") if ecr else None
     return images, unresolved
 
 
@@ -250,7 +235,7 @@ def run(cluster: str, region: str, excluded_namespaces: set[str], offline: Path 
         call = offline_call(inspector_data)
     else:
         pods = read_pods(cluster, region)
-    images, unresolved = running_images(pods, cluster, region, excluded_namespaces)
+    images, unresolved = running_ecr_images(pods, cluster, region, excluded_namespaces)
 
     findings, coverage = [], {}
     for ecr_region in sorted({i["ecr_region"] for i in images.values() if i["ecr_region"]}):

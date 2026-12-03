@@ -1,0 +1,89 @@
+name: AKS running images policy scan (Defender for Cloud)
+description: >-
+  Lists every container image running in an AKS cluster (kubectl), reads
+  Defender for Cloud findings for each from Azure Resource Graph, and
+  evaluates every image with the shared CISA BOD 26-04 + EPSS policy. An
+  image with no Defender findings is REVIEW_REQUIRED (Defender cannot tell
+  clean from not-yet-scanned) unless allow-empty-result is true. For
+  scheduled monitoring; the pre-deploy gate is the Grype action in CI/CD.
+  Requires azure/login and kubelogin on the runner.
+inputs:
+  cluster:
+    description: AKS cluster name
+    required: true
+  resource-group:
+    description: Resource group of the AKS cluster
+    required: true
+  subscription-id:
+    description: Subscription ID of the AKS cluster
+    required: true
+  defender-subscription-ids:
+    description: >-
+      Optional comma-separated subscription IDs to read Defender findings from
+      (e.g. where the container registries live). Default: the cluster's subscription.
+    required: false
+    default: ''
+  exclude-namespaces:
+    description: Optional comma-separated namespaces to skip, e.g. kube-system
+    required: false
+    default: ''
+  allow-empty-result:
+    description: true treats a running image with no Defender findings as clean (ALLOW)
+    required: false
+    default: 'false'
+  vex-path:
+    description: Optional OpenVEX JSON path in the caller repo (statements are scoped to image digests)
+    required: false
+    default: ''
+  exposure:
+    description: 'public, internal, or unknown (unknown defaults to public); applies to every image'
+    required: false
+    default: unknown
+  mode:
+    description: 'shadow (report only) or enforce (fail when any image is BLOCK / REVIEW_REQUIRED)'
+    required: false
+    default: shadow
+  input-file:
+    description: Offline bundle of kubectl pods and Defender Resource Graph rows to replay (testing)
+    required: false
+    default: ''
+  intel-file:
+    description: Offline KEV/EPSS/SSVC snapshot instead of live lookups (testing / replay)
+    required: false
+    default: ''
+  report-directory:
+    description: Output folder relative to the checkout, or absolute path
+    required: false
+    default: security-reports/aks
+outputs:
+  admission:
+    description: 'Worst admission across running images: ALLOW, BLOCK or REVIEW_REQUIRED'
+    value: ${{ steps.scan.outputs.admission }}
+  image-count:
+    description: Number of distinct running images (by digest)
+    value: ${{ steps.scan.outputs.image_count }}
+  report-json:
+    description: Path to machine-readable decision report
+    value: ${{ steps.scan.outputs.report_json }}
+  report-markdown:
+    description: Path to Markdown decision report
+    value: ${{ steps.scan.outputs.report_markdown }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        INPUT_CLUSTER: ${{ inputs.cluster }}
+        INPUT_RESOURCE_GROUP: ${{ inputs.resource-group }}
+        INPUT_SUBSCRIPTION_ID: ${{ inputs.subscription-id }}
+        INPUT_DEFENDER_SUBSCRIPTION_IDS: ${{ inputs.defender-subscription-ids }}
+        INPUT_EXCLUDE_NAMESPACES: ${{ inputs.exclude-namespaces }}
+        INPUT_ALLOW_EMPTY: ${{ inputs.allow-empty-result }}
+        INPUT_VEX_PATH: ${{ inputs.vex-path }}
+        INPUT_EXPOSURE: ${{ inputs.exposure }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_FILE: ${{ inputs.input-file }}
+        INPUT_INTEL_FILE: ${{ inputs.intel-file }}
+        REPORT_DIR: ${{ inputs.report-directory }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

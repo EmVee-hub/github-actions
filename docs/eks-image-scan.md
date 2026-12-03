@@ -10,6 +10,7 @@ the Grype action in each service's CI/CD. Here BLOCK means "a running image
 has a CVE the policy treats as urgent (3D/3DF)".
 
 Function call graph and every resource it uses: [registry-scan-call-graph.md](registry-scan-call-graph.md).
+Azure counterpart with Defender for Cloud: [aks-image-scan.md](aks-image-scan.md).
 
 ## Why the image list comes from the cluster
 

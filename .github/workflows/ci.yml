@@ -137,3 +137,75 @@ jobs:
           test "$ENFORCE" = failure || { echo "expected enforce failure, got $ENFORCE"; exit 1; }
           grep -q 'NOT_IN_ECR' out/running/report.md
           grep -q 'without an image digest' out/running/report.md
+
+  aks-action:
+    name: AKS running images action (offline fixtures)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TEST_SUBSCRIPTION: 11111111-1111-1111-1111-111111111111
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Every running image is found; urgent CVE reports BLOCK (shadow)
+        id: running
+        uses: ./actions/aks-image-scan
+        with:
+          cluster: test-cluster
+          resource-group: rg-test
+          subscription-id: ${{ env.TEST_SUBSCRIPTION }}
+          input-file: tests/fixtures/registry/aks-running-bundle.json
+          intel-file: tests/fixtures/registry/intel.json
+          vex-path: tests/fixtures/registry/test-image.openvex.json
+          report-directory: out/running
+      - name: Image without Defender findings needs review (shadow)
+        id: no-findings
+        uses: ./actions/aks-image-scan
+        with:
+          cluster: test-cluster
+          resource-group: rg-test
+          subscription-id: ${{ env.TEST_SUBSCRIPTION }}
+          input-file: tests/fixtures/registry/aks-no-findings-bundle.json
+          intel-file: tests/fixtures/registry/intel.json
+          report-directory: out/no-findings
+      - name: allow-empty-result accepts it (enforce)
+        id: allowed
+        uses: ./actions/aks-image-scan
+        with:
+          cluster: test-cluster
+          resource-group: rg-test
+          subscription-id: ${{ env.TEST_SUBSCRIPTION }}
+          input-file: tests/fixtures/registry/aks-no-findings-bundle.json
+          intel-file: tests/fixtures/registry/intel.json
+          allow-empty-result: 'true'
+          mode: enforce
+          report-directory: out/allowed
+      - name: Enforce mode fails on BLOCK
+        id: enforce
+        continue-on-error: true
+        uses: ./actions/aks-image-scan
+        with:
+          cluster: test-cluster
+          resource-group: rg-test
+          subscription-id: ${{ env.TEST_SUBSCRIPTION }}
+          input-file: tests/fixtures/registry/aks-running-bundle.json
+          intel-file: tests/fixtures/registry/intel.json
+          mode: enforce
+          report-directory: out/enforce
+      - name: Check outcomes
+        env:
+          RUNNING: ${{ steps.running.outputs.admission }}
+          RUNNING_IMAGES: ${{ steps.running.outputs.image-count }}
+          NO_FINDINGS: ${{ steps.no-findings.outputs.admission }}
+          ALLOWED: ${{ steps.allowed.outputs.admission }}
+          ENFORCE: ${{ steps.enforce.outcome }}
+        run: |
+          test "$RUNNING" = BLOCK || { echo "expected running BLOCK, got $RUNNING"; exit 1; }
+          test "$RUNNING_IMAGES" = 5 || { echo "expected 5 running images, got $RUNNING_IMAGES"; exit 1; }
+          test "$NO_FINDINGS" = REVIEW_REQUIRED || { echo "expected REVIEW_REQUIRED, got $NO_FINDINGS"; exit 1; }
+          test "$ALLOWED" = ALLOW || { echo "expected ALLOW, got $ALLOWED"; exit 1; }
+          test "$ENFORCE" = failure || { echo "expected enforce failure, got $ENFORCE"; exit 1; }
+          grep -q 'NO_DEFENDER_ROWS_FOR_DIGEST' out/running/report.md
+          grep -q 'without an image digest' out/running/report.md

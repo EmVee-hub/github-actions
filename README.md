@@ -131,6 +131,28 @@ See [EKS image scan action](docs/eks-image-scan.md) for inputs, access,
 scan states and limits.
 [Call graph and resources](docs/registry-scan-call-graph.md) covers both registry actions.
 
+## Action: `actions/aks-image-scan`
+
+The Azure counterpart of `eks-image-scan`: scheduled monitoring of **every
+image running in an AKS cluster**, scored from **Defender for Cloud**
+findings. The image list comes from the cluster (`kubectl get pods -A`), and
+Defender rows are matched by digest. An image Defender has no rows for is
+**REVIEW_REQUIRED**, because Defender can't tell clean from not scanned
+(`allow-empty-result: true` opts out). Needs `azure/login`, `kubelogin`, the
+AKS Cluster User role, pod read access and Reader on the Defender
+subscriptions.
+
+```yaml
+- uses: EmVee-hub/github-actions/actions/aks-image-scan@<reviewed-sha>
+  with:
+    cluster: my-cluster
+    resource-group: rg-my-cluster
+    subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    mode: shadow
+```
+
+See [AKS image scan action](docs/aks-image-scan.md) for inputs, access and limits.
+
 ## CISA Vulnrichment
 
 The action queries `https://cveawg.mitre.org/api/cve/<CVE-ID>` for each unique CVE in unsuppressed Grype matches. It reads SSVC metrics **only** from the CISA-ADP provider (short name and the published CISA ADP organisation ID). Extracted values and source timestamps are recorded in `security-reports/vulnrichment.json`.
