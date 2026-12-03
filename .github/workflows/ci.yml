@@ -28,3 +28,40 @@ jobs:
         run: python3 -m compileall -q scripts tests
       - name: Run policy, Inspector, Defender, AKS/EKS runtime and VEX tests
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+  defender-action:
+    name: Defender for Cloud action (offline fixtures)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Shadow mode reports BLOCK without failing
+        id: shadow
+        uses: ./actions/defender-cloud-scan
+        with:
+          image: synthacr.azurecr.io/payments-api@sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c
+          input-file: tests/fixtures/registry/defender-arg-response.json
+          intel-file: tests/fixtures/registry/intel.json
+          vex-path: tests/fixtures/registry/payments-api.openvex.json
+          report-directory: out/shadow
+      - name: Enforce mode fails on BLOCK
+        id: enforce
+        continue-on-error: true
+        uses: ./actions/defender-cloud-scan
+        with:
+          image: synthacr.azurecr.io/payments-api@sha256:4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c4f1c
+          input-file: tests/fixtures/registry/defender-arg-response.json
+          intel-file: tests/fixtures/registry/intel.json
+          mode: enforce
+          report-directory: out/enforce
+      - name: Check outcomes
+        env:
+          SHADOW: ${{ steps.shadow.outputs.admission }}
+          ENFORCE: ${{ steps.enforce.outcome }}
+        run: |
+          test "$SHADOW" = BLOCK || { echo "expected shadow BLOCK, got $SHADOW"; exit 1; }
+          test "$ENFORCE" = failure || { echo "expected enforce failure, got $ENFORCE"; exit 1; }
+          grep -q 'VEX-suppressed: 1' out/shadow/report.md

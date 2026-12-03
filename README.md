@@ -65,6 +65,27 @@ original BOD-led behavior and removes the experimental 5%/10% probability policy
 - CISA SSVC lookup failures (network errors or invalid payload) produce `REVIEW_REQUIRED`, not a silent fallback. No assessment / 404 uses the documented defaults. VEX attestation verification, exposure inventory and production digest promotion remain gaps before enforcement.
 - A `3DF` finding requires incident/forensic follow-up. A blocked CI candidate alone is not proof of existing compromise.
 
+## Action: `actions/defender-cloud-scan`
+
+A separate CI gate that does not use Grype. It reads **Microsoft Defender for
+Cloud** findings for one digest-pinned ACR image through Azure Resource Graph,
+then scores them with the same BOD 26-04 + EPSS policy and ALLOW / BLOCK /
+REVIEW_REQUIRED gate. Needs `azure/login` (OIDC) and Reader on the
+subscription. Zero Defender rows for the digest means **REVIEW_REQUIRED**,
+not clean.
+
+```yaml
+- uses: EmVee-hub/github-actions/actions/defender-cloud-scan@<reviewed-sha>
+  with:
+    image: myacr.azurecr.io/app@${{ steps.push.outputs.digest }}
+    subscription-ids: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    vex-path: vex/openvex.json
+    mode: shadow
+```
+
+See [Defender for Cloud scan action](docs/defender-cloud-scan.md) for inputs,
+RBAC, the 2026 data model and the open field-path checks.
+
 ## CISA Vulnrichment
 
 The action queries `https://cveawg.mitre.org/api/cve/<CVE-ID>` for each unique CVE in unsuppressed Grype matches. It reads SSVC metrics **only** from the CISA-ADP provider (short name and the published CISA ADP organisation ID). Extracted values and source timestamps are recorded in `security-reports/vulnrichment.json`.

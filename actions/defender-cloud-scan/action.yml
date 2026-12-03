@@ -1,0 +1,77 @@
+name: Defender for Cloud image policy scan
+description: >-
+  Reads Microsoft Defender for Cloud vulnerability findings for one
+  digest-pinned image in Azure Container Registry and evaluates them with the
+  shared CISA BOD 26-04 + EPSS policy. Requires an Azure CLI login (azure/login).
+inputs:
+  image:
+    description: 'Digest-pinned image, e.g. myacr.azurecr.io/app@sha256:<64 hex>'
+    required: true
+  subscription-ids:
+    description: 'Subscriptions to query: comma-separated or JSON array. Not needed with input-file.'
+    required: false
+    default: ''
+  vex-path:
+    description: Optional OpenVEX JSON path in the caller repo
+    required: false
+    default: ''
+  exposure:
+    description: 'public, internal, or unknown (unknown defaults to public)'
+    required: false
+    default: unknown
+  mode:
+    description: 'shadow (report only) or enforce (fail on BLOCK / REVIEW_REQUIRED)'
+    required: false
+    default: shadow
+  wait-minutes:
+    description: >-
+      How long to keep polling Resource Graph for findings on this digest after
+      a push. Defender scans new images asynchronously.
+    required: false
+    default: '10'
+  allow-empty-result:
+    description: >-
+      true treats zero Defender rows for the digest as a clean scan. Default
+      false: zero rows means REVIEW_REQUIRED, because a clean image and an
+      image Defender has not scanned yet look the same.
+    required: false
+    default: 'false'
+  input-file:
+    description: Offline Resource Graph response to replay instead of querying Azure (testing)
+    required: false
+    default: ''
+  intel-file:
+    description: Offline KEV/EPSS/SSVC snapshot instead of live lookups (testing / replay)
+    required: false
+    default: ''
+  report-directory:
+    description: Output folder relative to the checkout, or absolute path
+    required: false
+    default: security-reports/defender
+outputs:
+  admission:
+    description: ALLOW, BLOCK or REVIEW_REQUIRED
+    value: ${{ steps.scan.outputs.admission }}
+  report-json:
+    description: Path to machine-readable decision report
+    value: ${{ steps.scan.outputs.report_json }}
+  report-markdown:
+    description: Path to Markdown decision report
+    value: ${{ steps.scan.outputs.report_markdown }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        INPUT_IMAGE: ${{ inputs.image }}
+        INPUT_SUBSCRIPTIONS: ${{ inputs.subscription-ids }}
+        INPUT_VEX_PATH: ${{ inputs.vex-path }}
+        INPUT_EXPOSURE: ${{ inputs.exposure }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_WAIT_MINUTES: ${{ inputs.wait-minutes }}
+        INPUT_ALLOW_EMPTY: ${{ inputs.allow-empty-result }}
+        INPUT_FILE: ${{ inputs.input-file }}
+        INPUT_INTEL_FILE: ${{ inputs.intel-file }}
+        REPORT_DIR: ${{ inputs.report-directory }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

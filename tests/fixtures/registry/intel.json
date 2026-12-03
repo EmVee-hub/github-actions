@@ -1,0 +1,66 @@
+{
+  "schema_version": "runtime-intelligence/1.0",
+  "complete": true,
+  "fetched_at": "2026-12-03T00:00:00+00:00",
+  "kev": {
+    "complete": true,
+    "catalog_version": "synthetic",
+    "date_released": "2026-12-01",
+    "cves": [
+      "CVE-2026-1001",
+      "CVE-2026-2001"
+    ]
+  },
+  "epss": {
+    "CVE-2026-1001": {
+      "status": "FOUND",
+      "probability": 0.9,
+      "percentile": 0.99,
+      "date": "2026-12-02"
+    },
+    "CVE-2026-1002": {
+      "status": "FOUND",
+      "probability": 0.0004,
+      "percentile": 0.1,
+      "date": "2026-12-02"
+    },
+    "CVE-2026-1003": {
+      "status": "NOT_FOUND"
+    },
+    "CVE-2026-2001": {
+      "status": "FOUND",
+      "probability": 0.5,
+      "percentile": 0.95,
+      "date": "2026-12-02"
+    },
+    "CVE-2026-2002": {
+      "status": "FOUND",
+      "probability": 0.001,
+      "percentile": 0.2,
+      "date": "2026-12-02"
+    }
+  },
+  "cisa": {
+    "CVE-2026-1001": {
+      "status": "FOUND",
+      "automatable": "Y",
+      "technical_impact": "T",
+      "ssvc_version": "2.0.3"
+    },
+    "CVE-2026-1002": {
+      "status": "NO_SSVC"
+    },
+    "CVE-2026-1003": {
+      "status": "NO_RECORD"
+    },
+    "CVE-2026-2001": {
+      "status": "FOUND",
+      "automatable": "N",
+      "technical_impact": "P",
+      "ssvc_version": "2.0.3"
+    },
+    "CVE-2026-2002": {
+      "status": "NO_SSVC"
+    }
+  }
+}
