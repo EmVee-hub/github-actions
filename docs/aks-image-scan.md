@@ -11,6 +11,7 @@ the Grype action in each service's CI/CD. Here BLOCK means "a running image
 has a CVE the policy treats as urgent (3D/3DF)".
 
 Function call graph and every resource it uses: [registry-scan-call-graph.md](registry-scan-call-graph.md).
+Step-by-step walkthrough with real examples: [aks-image-scan-internals.md](aks-image-scan-internals.md).
 
 ## How images are found and judged
 

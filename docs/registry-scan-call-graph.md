@@ -5,6 +5,10 @@ which functions call which, and which external services, credentials and
 files each step uses. Function names are the real names in `scripts/`. Boxes
 with rounded ends are external resources.
 
+Step-by-step walkthroughs with real example data:
+[eks-image-scan-internals.md](eks-image-scan-internals.md) and
+[aks-image-scan-internals.md](aks-image-scan-internals.md).
+
 ## 1. Pipeline overview
 
 ```mermaid
