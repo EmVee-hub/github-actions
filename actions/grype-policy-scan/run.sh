@@ -58,7 +58,7 @@ check_grype_version() {
   installed_version="${installed_version#v}"
   if [[ "$installed_version" != "$REQUIRED_GRYPE_VERSION" ]]; then
     echo "ERROR: Grype ${installed_version} installed, but this action requires ${REQUIRED_GRYPE_VERSION}." >&2
-    echo "Install it with anchore/scan-action/download-grype and 'grype-version: v${REQUIRED_GRYPE_VERSION}'." >&2
+    echo "Leave grype-binary empty and the action installs Grype ${REQUIRED_GRYPE_VERSION} itself." >&2
     exit 2
   fi
 }

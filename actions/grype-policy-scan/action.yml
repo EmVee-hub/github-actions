@@ -18,14 +18,16 @@ inputs:
     required: false
     default: shadow
   grype-binary:
-    description: Path to preinstalled Grype CLI; defaults to grype on PATH
+    description: >-
+      Optional path to a Grype CLI you installed yourself. Leave empty (the
+      default) and the action installs the Grype release in grype-version.
     required: false
-    default: grype
+    default: ''
   grype-version:
     description: >-
       Exact Grype version the action is tested with (with or without a leading v).
-      The scan fails if the installed Grype reports a different version.
-      Install the same version, e.g. download-grype with grype-version.
+      The action installs this version. With grype-binary set, the scan fails
+      if that binary reports a different version.
     required: false
     default: '0.122.1'
   report-directory:
@@ -45,6 +47,18 @@ outputs:
 runs:
   using: composite
   steps:
+    # Install the pinned Grype unless the caller brought its own binary.
+    - id: grype-tag
+      if: inputs.grype-binary == ''
+      shell: bash
+      env:
+        INPUT_GRYPE_VERSION: ${{ inputs.grype-version }}
+      run: echo "tag=v${INPUT_GRYPE_VERSION#v}" >> "$GITHUB_OUTPUT"
+    - id: install-grype
+      if: inputs.grype-binary == ''
+      uses: anchore/scan-action/download-grype@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7.4.0
+      with:
+        grype-version: ${{ steps.grype-tag.outputs.tag }}
     - id: scan
       shell: bash
       env:
@@ -52,7 +66,7 @@ runs:
         INPUT_VEX_PATH: ${{ inputs.vex-path }}
         INPUT_EXPOSURE: ${{ inputs.exposure }}
         INPUT_MODE: ${{ inputs.mode }}
-        GRYPE_BIN: ${{ inputs.grype-binary }}
+        GRYPE_BIN: ${{ inputs.grype-binary || steps.install-grype.outputs.cmd }}
         INPUT_GRYPE_VERSION: ${{ inputs.grype-version }}
         REPORT_DIR: ${{ inputs.report-directory }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"
