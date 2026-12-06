@@ -13,7 +13,7 @@ main(), and main() calls the functions in order. The unit tests load this
 file without running main() and call prepare() themselves.
 
 Inputs: environment variables set by action.yml (INPUT_VEX_PATH, INPUT_MODE,
-INPUT_EXPOSURE, INPUT_GRYPE_VERSION, REPORT_DIR) and by GitHub
+INPUT_GRYPE_VERSION, REPORT_DIR) and by GitHub
 (GITHUB_WORKSPACE, GITHUB_OUTPUT).
 
 Step outputs, written to GITHUB_OUTPUT for the next steps:
@@ -35,8 +35,6 @@ EXIT_INVALID_VEX = 1
 EXIT_INVALID_INPUT = 2
 
 MODES = ("shadow", "enforce")
-EXPOSURES = ("public", "internal", "unknown")
-DEFAULT_EXPOSURE = "unknown"
 DEFAULT_MODE = "shadow"
 DEFAULT_GRYPE_VERSION = "0.122.1"
 DEFAULT_REPORT_DIR = "security-reports"
@@ -50,7 +48,6 @@ class InputError(ValueError):
 class ScanInputs:
     """The action inputs this step needs, read once from the environment."""
     vex_path: str
-    exposure: str
     mode: str
     grype_version: str
     report_dir: str
@@ -77,7 +74,6 @@ def read_inputs(env: dict) -> ScanInputs:
 
     return ScanInputs(
         vex_path=vex_path,
-        exposure=env_or_default(env, "INPUT_EXPOSURE", DEFAULT_EXPOSURE),
         mode=env_or_default(env, "INPUT_MODE", DEFAULT_MODE),
         grype_version=env_or_default(env, "INPUT_GRYPE_VERSION", DEFAULT_GRYPE_VERSION),
         report_dir=env_or_default(env, "REPORT_DIR", DEFAULT_REPORT_DIR),
@@ -88,8 +84,6 @@ def read_inputs(env: dict) -> ScanInputs:
 def validate_inputs(inputs: ScanInputs) -> None:
     if inputs.mode not in MODES:
         raise InputError("mode must be shadow or enforce")
-    if inputs.exposure not in EXPOSURES:
-        raise InputError("exposure must be public, internal, or unknown")
 
 
 def path_in_workspace(input_path: str, workspace: Path) -> Path:

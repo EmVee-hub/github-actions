@@ -29,10 +29,6 @@ inputs:
   vex-path:
     description: Path to the OpenVEX file that applies to every scanned image
     required: true
-  exposure:
-    description: 'public, internal or unknown, for every image (unknown is scored as public)'
-    required: false
-    default: unknown
   mode:
     description: 'shadow reports only; enforce fails the step unless the result is ALLOW'
     required: false
@@ -100,7 +96,6 @@ runs:
         INPUT_REGION: ${{ inputs.region }}
         INPUT_EXCLUDE_NAMESPACES: ${{ inputs.exclude-namespaces }}
         INPUT_VEX_PATH: ${{ inputs.vex-path }}
-        INPUT_EXPOSURE: ${{ inputs.exposure }}
         INPUT_MODE: ${{ inputs.mode }}
         GRYPE_BIN: ${{ inputs.grype-binary || steps.install-grype.outputs.cmd }}
         INPUT_GRYPE_VERSION: ${{ inputs.grype-version }}

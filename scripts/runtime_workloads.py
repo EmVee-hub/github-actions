@@ -6,9 +6,11 @@ the image that is scanned is exactly the image that runs.
 from __future__ import annotations
 import re
 
+import exposure
+
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 LABEL_PROJECT = "security.example.com/project"
-LABEL_EXPOSURE = "security.example.com/exposure"
+LABEL_EXPOSURE = exposure.EXPOSURE_LABEL  # see exposure.py
 LABEL_CRITICAL = "security.example.com/prod-critical"
 
 
@@ -35,13 +37,10 @@ def manifest_digest(image_id: str, image: str) -> str | None:
 
 def labels(metadata: dict) -> dict:
     values = metadata.get("labels") or {}
-    exposure = values.get(LABEL_EXPOSURE, "unknown")
-    if exposure not in ("public", "internal", "unknown"):
-        exposure = "unknown"
     critical = values.get(LABEL_CRITICAL)
     return {
         "project": values.get(LABEL_PROJECT),
-        "exposure": exposure,
+        "exposure": exposure.label_value(values),
         "prod_critical": True if critical == "true" else (False if critical == "false" else None),
     }
 
@@ -122,7 +121,10 @@ def running_images(pods: dict, platform: str, cluster: str, scope: str, region: 
             "registry": container["registry"],
             "repository": container["repository"],
             "workloads": [],
+            "pod_exposure": exposure.UNKNOWN,
         })
+        # Pods running the same image may be labelled differently: most exposed wins.
+        image["pod_exposure"] = exposure.most_exposed(image["pod_exposure"], container["exposure"])
         image["workloads"].append(f"{container['namespace']}/{container['workload']}/{container['container']}")
     unresolved = [{"workload": f"{c['namespace']}/{c['workload']}/{c['container']}",
                    "image": c["image"], "reason": c["reason"]}

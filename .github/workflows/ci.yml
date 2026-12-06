@@ -56,8 +56,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build a small test image
-        run: echo 'FROM alpine:3.20' | docker build --tag "$TEST_IMAGE" -
+      # The exposure label is how a service declares it; Grype copies it into its report.
+      - name: Build a small test image labelled internal
+        run: |
+          printf '%s\n' 'FROM alpine:3.20' 'LABEL security.emvee.io/exposure="internal"' \
+            | docker build --tag "$TEST_IMAGE" -
 
       # End to end: scan-action installs Grype and scans, then our policy scores it.
       - name: Scan the test image (shadow)
@@ -66,7 +69,6 @@ jobs:
         with:
           image: ${{ env.TEST_IMAGE }}
           vex-path: tests/fixtures/running-images/openvex.json
-          exposure: internal
       - name: Expect a decision and a Grype report
         env:
           ADMISSION: ${{ steps.scan.outputs.admission }}
@@ -78,6 +80,15 @@ jobs:
           fi
           test -s security-reports/grype.json
           test -s security-reports/decision.json
+          # The image's label decided the exposure.
+          python3 - <<'EOF'
+          import json
+          decision = json.load(open("security-reports/decision.json"))
+          print("Exposure:", decision["exposure"], decision["exposure_source"])
+          assert decision["exposure"] == "internal", decision["exposure"]
+          assert decision["exposure_source"] == "IMAGE_LABEL", decision["exposure_source"]
+          assert decision["publicly_exposed"] == "N"
+          EOF
 
   running-image-scan-action:
     name: Running image scan action (offline, fake Grype)
@@ -101,7 +112,6 @@ jobs:
           resource-group: rg-test
           subscription-id: ${{ env.TEST_SUBSCRIPTION }}
           vex-path: ${{ env.FIXTURES }}/openvex.json
-          exposure: public
           grype-binary: ${{ github.workspace }}/tests/fixtures/running-images/fake-grype.sh
           pods-file: ${{ env.FIXTURES }}/aks-pods.json
           vulnrichment-file: ${{ env.FIXTURES }}/vulnrichment.json
@@ -114,6 +124,9 @@ jobs:
           test "$ADMISSION" = BLOCK
           test "$IMAGE_COUNT" = 5
           grep -q 'REVIEW_REQUIRED (scan failed)' security-reports/aks/summary.md
+          # Pod labels: test-image has one internal and one public pod, so public wins.
+          grep -q 'test-image@.*| public (POD_LABEL) |' security-reports/aks/summary.md
+          grep -q 'test-api@.*| internal (POD_LABEL) |' security-reports/aks/summary.md
           grep -q 'tools/test-debug-1/shell' security-reports/aks/summary.md
 
       - name: EKS with a vulnerable image (shadow)
@@ -124,7 +137,6 @@ jobs:
           cluster: test-cluster
           region: eu-west-1
           vex-path: ${{ env.FIXTURES }}/openvex.json
-          exposure: public
           grype-binary: ${{ github.workspace }}/tests/fixtures/running-images/fake-grype.sh
           pods-file: ${{ env.FIXTURES }}/eks-pods.json
           vulnrichment-file: ${{ env.FIXTURES }}/vulnrichment.json
@@ -146,7 +158,6 @@ jobs:
           resource-group: rg-test
           subscription-id: ${{ env.TEST_SUBSCRIPTION }}
           vex-path: ${{ env.FIXTURES }}/openvex.json
-          exposure: public
           mode: enforce
           grype-binary: ${{ github.workspace }}/tests/fixtures/running-images/fake-grype.sh
           pods-file: ${{ env.FIXTURES }}/clean-pods.json
@@ -167,7 +178,6 @@ jobs:
           resource-group: rg-test
           subscription-id: ${{ env.TEST_SUBSCRIPTION }}
           vex-path: ${{ env.FIXTURES }}/openvex.json
-          exposure: public
           mode: enforce
           grype-binary: ${{ github.workspace }}/tests/fixtures/running-images/fake-grype.sh
           pods-file: ${{ env.FIXTURES }}/aks-pods.json

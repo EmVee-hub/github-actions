@@ -76,7 +76,6 @@ jobs:
           resource-group: rg-my-cluster
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
           vex-path: vex/openvex.json
-          exposure: public
           mode: shadow
 
       - uses: actions/upload-artifact@<reviewed-sha>
@@ -104,7 +103,6 @@ Same as AKS, with these login and scan steps:
           cluster: my-cluster
           region: eu-west-1
           vex-path: vex/openvex.json
-          exposure: public
           mode: shadow
 ```
 
@@ -190,7 +188,6 @@ and why.
 | `region` | — | EKS: the cluster's region. |
 | `exclude-namespaces` | — | Comma-separated namespaces to skip. |
 | `vex-path` | required | The OpenVEX file. `statements: []` suppresses nothing. |
-| `exposure` | `unknown` | `public` / `internal` / `unknown`, for every image. Unknown is scored as public. |
 | `mode` | `shadow` | `enforce` fails the step (exit 3) unless the result is ALLOW. |
 | `grype-binary` / `grype-version` | empty / `0.122.1` | Same as `grype-policy-scan`: the action installs Grype `grype-version` unless you pass your own `grype-binary`, which must report that version. |
 | `report-directory` | `security-reports/running-images` | Where the reports go. |
@@ -224,7 +221,11 @@ Outputs: `admission`, `image-count`, `report-json`, `report-markdown`.
 
 - Every running image is pulled once per run. Large clusters take longer and
   use registry bandwidth. Docker Hub limits anonymous pulls.
-- `exposure` applies to every image in the cluster.
+- Exposure comes from the label `security.emvee.io/exposure` on each image
+  (Dockerfile `LABEL`) and on the pods running it (`metadata.labels`); the
+  most exposed wins, and no label is scored as public. See "Declaring
+  exposure" in the README. The summary shows each image's exposure and its
+  source.
 - Multi-arch images are scanned as `linux/amd64` (the runner's platform).
   On arm64 nodes (Graviton) that's a sibling build of the same release: the
   package versions are almost always the same, but not guaranteed.

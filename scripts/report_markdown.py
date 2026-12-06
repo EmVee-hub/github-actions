@@ -37,8 +37,10 @@ def report_guide(report: dict) -> list[str]:
 
 def scan_results(report: dict) -> list[str]:
     exposure = (
-        "- Exposure: `" + table_cell(report["exposure_input"]) + "` → PE=`"
-        + table_cell(report["publicly_exposed"]) + "` (`" + table_cell(report["exposure_source"]) + "`)"
+        "- Exposure: `" + table_cell(report["exposure"]) + "` → PE=`"
+        + table_cell(report["publicly_exposed"]) + "` (`" + table_cell(report["exposure_source"]) + "`;"
+        + " image label `" + table_cell(report["image_exposure_label"]) + "`,"
+        + " pod label `" + table_cell(report["pod_exposure_label"]) + "`)"
     )
     return [
         "## Scan results",

@@ -42,13 +42,12 @@ class PrepareScanTests(unittest.TestCase):
             self.assertEqual(outputs["grype_tag"], "v0.122.1")
 
     def test_empty_inputs_use_defaults(self):
-        env = {**self.env, "INPUT_MODE": "", "INPUT_EXPOSURE": "", "INPUT_GRYPE_VERSION": ""}
+        env = {**self.env, "INPUT_MODE": "", "INPUT_GRYPE_VERSION": ""}
         self.assertEqual(prepare_scan.prepare(env)["grype_tag"], "v0.122.1")
 
-    def test_invalid_mode_and_exposure(self):
-        for name, value in (("INPUT_MODE", "audit"), ("INPUT_EXPOSURE", "private")):
-            with self.subTest(name=name), self.assertRaises(prepare_scan.InputError):
-                prepare_scan.prepare({**self.env, name: value})
+    def test_invalid_mode(self):
+        with self.assertRaises(prepare_scan.InputError):
+            prepare_scan.prepare({**self.env, "INPUT_MODE": "audit"})
 
     def test_missing_vex_path_is_an_input_error(self):
         with self.assertRaises(prepare_scan.InputError):

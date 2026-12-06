@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from exposure import publicly_exposed
 from grype_match import epss_percentile, kev_status, select_cve, technical_impact
 
 # The official CISA BOD 26-04 decision table, copied unchanged from CERT/CC's
@@ -70,15 +71,6 @@ def apply_amp(base: str, kev: str, percentile: float | None, amp: dict) -> tuple
     return final, bin_name, "AMPLIFIED"
 
 
-def exposure_values(exposure: str) -> tuple[str, str]:
-    """BOD 26-04 "publicly exposed" (Y/N) and where it came from.
-    Only a declared "internal" is N; "unknown" is treated as public."""
-    publicly_exposed = "N" if exposure == "internal" else "Y"
-    if exposure in ("public", "internal"):
-        return publicly_exposed, "PROJECT_DECLARATION"
-    return publicly_exposed, "UNKNOWN_DEFAULT_PUBLIC"
-
-
 def finding_admission(finding: dict) -> str:
     """CI gate per finding: incomplete -> review, final 3D/3DF -> block."""
     if finding["status"] == "INCOMPLETE":
@@ -102,7 +94,8 @@ def cisa_values(cve: str | None, enrichment: dict | None) -> dict:
 def make_decision(match: dict, exposure: str, mapping: dict, amp: dict,
                   enrichment: dict | None = None) -> dict:
     """One decision.json finding: the inputs, where each came from, the BOD
-    base outcome, the final outcome and the rule that chose it."""
+    base outcome, the final outcome and the rule that chose it.
+    `exposure` is the image's public / internal / unknown (see exposure.py)."""
     vuln = match.get("vulnerability") or {}
     artifact = match.get("artifact") or {}
     kev, kev_source = kev_status(match)
@@ -115,7 +108,7 @@ def make_decision(match: dict, exposure: str, mapping: dict, amp: dict,
     if cisa_status == "FOUND":
         automatable, automatable_source = cisa["automatable"], "CISA_SSVC_GRYPE_DB"
         ti, ti_source = cisa["technical_impact"], "CISA_SSVC_GRYPE_DB"
-    pe, _ = exposure_values(exposure)
+    pe = publicly_exposed(exposure)
     row = {
         "vulnerability_id": vuln.get("id"),
         "cve": cve,
