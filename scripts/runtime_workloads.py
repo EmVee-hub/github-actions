@@ -111,6 +111,7 @@ def running_images(pods: dict, platform: str, cluster: str, scope: str, region: 
     """
     observation = parse_pods(pods, platform, cluster, scope, region)
     images: dict[str, dict] = {}
+    pod_labels: dict[str, list[str]] = {}
     for container in observation["workloads"]:
         if container["namespace"] in excluded_namespaces:
             continue
@@ -121,11 +122,12 @@ def running_images(pods: dict, platform: str, cluster: str, scope: str, region: 
             "registry": container["registry"],
             "repository": container["repository"],
             "workloads": [],
-            "pod_exposure": exposure.UNKNOWN,
         })
-        # Pods running the same image may be labelled differently: most exposed wins.
-        image["pod_exposure"] = exposure.most_exposed(image["pod_exposure"], container["exposure"])
+        pod_labels.setdefault(digest, []).append(container["exposure"])
         image["workloads"].append(f"{container['namespace']}/{container['workload']}/{container['container']}")
+    for digest, image in images.items():
+        # Pods running the same image may be labelled differently: worst case wins.
+        image["pod_exposure"] = exposure.combine_pod_labels(pod_labels[digest])
     unresolved = [{"workload": f"{c['namespace']}/{c['workload']}/{c['container']}",
                    "image": c["image"], "reason": c["reason"]}
                   for c in observation["unresolved"] if c["namespace"] not in excluded_namespaces]

@@ -54,8 +54,13 @@ Grype copies image labels into its report (`source.target.labels`), so both
 actions read it from there. `running-image-scan` also reads the same label on
 the pods (`metadata.labels`) in your Kubernetes manifests.
 
-- The most exposed declaration wins: if the image or any pod running it says
-  `public`, it is public. `internal` counts only when nothing says `public`.
+- Worst case wins. If the image or any pod running it says `public`, it is
+  public.
+- A pod without the label falls back to the image's label. If the image has
+  no label either, that pod counts as unknown, scored as **public**, even when
+  other pods say `internal`.
+- So an image is `internal` only when its own label says so, or every pod
+  running it says so, and nothing says `public`.
 - No label, or a value other than `public` / `internal` (case matters), means
   unknown, which is scored as **public**.
 - `decision.json` and the report show the result and where it came from:

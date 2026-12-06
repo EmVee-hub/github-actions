@@ -42,6 +42,20 @@ class ExposureTests(unittest.TestCase):
             with self.subTest(image=image_label, pod=pod_label):
                 self.assertEqual(exposure.decide(image_label, pod_label), (expected, source))
 
+    def test_pods_combine_worst_case(self):
+        self.assertEqual(exposure.combine_pod_labels(["internal", "public"]), "public")
+        self.assertEqual(exposure.combine_pod_labels(["internal", "internal"]), "internal")
+        # An unlabelled pod could be anything: it is not covered by the other pod's "internal".
+        self.assertEqual(exposure.combine_pod_labels(["internal", "unknown"]), "unknown")
+        self.assertEqual(exposure.combine_pod_labels([]), "unknown")
+
+    def test_unlabelled_pod_falls_back_to_image_label_then_public(self):
+        pods = exposure.combine_pod_labels(["internal", "unknown"])
+        self.assertEqual(exposure.decide("unknown", pods), ("unknown", "NO_LABEL_DEFAULT_PUBLIC"))
+        self.assertEqual(exposure.publicly_exposed(exposure.decide("unknown", pods)[0]), "Y")
+        # The image's own label covers its unlabelled pods.
+        self.assertEqual(exposure.decide("internal", pods), ("internal", "IMAGE_LABEL"))
+
     def test_only_internal_is_not_publicly_exposed(self):
         self.assertEqual(exposure.publicly_exposed("internal"), "N")
         self.assertEqual(exposure.publicly_exposed("public"), "Y")

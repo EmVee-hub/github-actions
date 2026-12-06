@@ -56,6 +56,15 @@ class ListTests(unittest.TestCase):
         self.assertEqual(images[TEST_WORKER]["pod_exposure"], "unknown")  # no label
         self.assertIn(f"{TEST_IMAGE}\tpublic", "\n".join(ri.image_refs(aks_images())))
 
+    def test_unlabelled_pod_is_not_covered_by_another_pods_internal(self):
+        pods = json.loads((FIX / "aks-pods.json").read_text())
+        for pod in pods["items"]:
+            if pod["metadata"]["name"] == "test-image-7d9f-b":
+                del pod["metadata"]["labels"]  # now: one pod internal, one unlabelled
+        doc = ri.list_images(pods, "AKS", "test-cluster", None, set())
+        images = {image["image"]: image for image in doc["images"]}
+        self.assertEqual(images[TEST_IMAGE]["pod_exposure"], "unknown")  # scored as public
+
     def test_container_without_digest_is_listed_separately(self):
         self.assertEqual([u["workload"] for u in aks_images()["unresolved_containers"]],
                          ["tools/test-debug-1/shell"])

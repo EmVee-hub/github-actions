@@ -223,7 +223,8 @@ Outputs: `admission`, `image-count`, `report-json`, `report-markdown`.
   use registry bandwidth. Docker Hub limits anonymous pulls.
 - Exposure comes from the label `security.emvee.io/exposure` on each image
   (Dockerfile `LABEL`) and on the pods running it (`metadata.labels`); the
-  most exposed wins, and no label is scored as public. See "Declaring
+  worst case wins: any `public` makes it public, and a pod without the label
+  falls back to the image's label, else counts as public. See "Declaring
   exposure" in the README. The summary shows each image's exposure and its
   source.
 - Multi-arch images are scanned as `linux/amd64` (the runner's platform).

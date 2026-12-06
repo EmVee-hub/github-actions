@@ -12,9 +12,14 @@ Teams declare it with one label, value "public" or "internal":
         labels:
           security.emvee.io/exposure: public
 
-Rule: the most exposed declaration wins. Any "public" -> public. "internal"
-only when something says internal and nothing says public. No label (or a
-value other than public / internal) -> unknown, which is scored as public.
+Rule, worst case first:
+  - any "public" (image or any pod) -> public
+  - each pod without a label falls back to the image's label; with no image
+    label either, that pod is unknown, which is scored as public
+  - "internal" only when the image label, or every pod's label, says so and
+    nothing says public
+  - no label at all, or a value other than public / internal -> unknown,
+    scored as public
 
 Used by evaluate.py (one image) and runtime_workloads.py (pod labels).
 """
@@ -59,8 +64,20 @@ def most_exposed(first: str, second: str) -> str:
     return UNKNOWN
 
 
+def combine_pod_labels(pod_labels: list[str]) -> str:
+    """One value for all pods running an image, worst case:
+    public if any pod says public; unknown if any pod has no label (it then
+    falls back to the image label in decide()); internal only if all say so."""
+    if PUBLIC in pod_labels:
+        return PUBLIC
+    if UNKNOWN in pod_labels or not pod_labels:
+        return UNKNOWN
+    return INTERNAL
+
+
 def decide(image_exposure: str, pod_exposure: str) -> tuple[str, str]:
-    """(exposure, source) from the image label and the pods' label."""
+    """(exposure, source) from the image label and the pods' combined label
+    (combine_pod_labels; "unknown" in CI, where there are no pods)."""
     exposure = most_exposed(image_exposure, pod_exposure)
     if exposure == UNKNOWN:
         return UNKNOWN, SOURCE_NO_LABEL
