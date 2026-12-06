@@ -38,9 +38,29 @@ from pathlib import Path
 
 from evaluate import select_cve
 
-# CISA-ADP, the CISA organisation that publishes SSVC assessments, and the
-# role it uses. Rows from other sources (CNAs, suppliers) are ignored.
+# Which ssvc_handles rows we trust. The table holds SSVC assessments from
+# several organisations, not only CISA. Grype 0.122.1's DB on 2026-12-06:
+#
+#   source                   role               rows
+#   134c704f-... (CISA-ADP)  CISA Coordinator   231,390
+#   9119a7d8-...             CISA Coordinator       196
+#   5a6e4751-...             Supplier               132
+#   ics-cert@hq.dhs.gov      CNA / CISA Coord.       31
+#   other CNAs               CNA                    ~20
+#
+# CISA_ORG: only CISA-ADP's own assessment counts. BOD 26-04 is CISA's
+# directive and its decision table expects CISA's view. A supplier or CNA row
+# is the vendor or CVE publisher rating its own vulnerability; trusting it
+# would let "automatable: no, impact: partial" lower a finding's deadline.
+# It also keeps "newest row wins" comparing like with like: CVE-2025-3928 has
+# two "CISA Coordinator" rows from different sources (exploitation "none"
+# vs "active"). The old CVE Services lookup accepted the same provider only.
 CISA_ORG = "134c704f-9b21-4f2e-91b3-4a467353bcc0"
+
+# CISA_ROLE: the role CISA-ADP publishes its assessments under. Today every
+# CISA-ADP row has it, so this is a second guard: if CISA-ADP ever publishes
+# under another role, those rows are not taken as its coordinator decision
+# without someone reviewing this file. The old lookup required it too.
 CISA_ROLE = "CISA Coordinator"
 
 AUTOMATABLE_VALUES = {"yes": "Y", "no": "N"}
