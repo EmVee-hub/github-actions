@@ -44,6 +44,41 @@ jobs:
       - name: Run policy, VEX, Vulnrichment and running-image tests
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
 
+  grype-policy-scan-action:
+    name: Grype policy scan action (real Grype via anchore/scan-action)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TEST_IMAGE: test-image:latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Build a small test image
+        run: echo 'FROM alpine:3.20' | docker build --tag "$TEST_IMAGE" -
+
+      # End to end: scan-action installs Grype and scans, then our policy scores it.
+      - name: Scan the test image (shadow)
+        id: scan
+        uses: ./actions/grype-policy-scan
+        with:
+          image: ${{ env.TEST_IMAGE }}
+          vex-path: tests/fixtures/running-images/openvex.json
+          exposure: internal
+      - name: Expect a decision and a Grype report
+        env:
+          ADMISSION: ${{ steps.scan.outputs.admission }}
+        run: |
+          echo "Admission: $ADMISSION"
+          if [[ "$ADMISSION" != ALLOW && "$ADMISSION" != BLOCK && "$ADMISSION" != REVIEW_REQUIRED ]]; then
+            echo "ERROR: unexpected admission '$ADMISSION'" >&2
+            exit 1
+          fi
+          test -s security-reports/grype.json
+          test -s security-reports/decision.json
+
   running-image-scan-action:
     name: Running image scan action (offline, fake Grype)
     runs-on: ubuntu-24.04

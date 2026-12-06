@@ -108,7 +108,7 @@ check_grype_version() {
     | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
   installed_version="${installed_version#v}"
   if [[ "$installed_version" != "$REQUIRED_GRYPE_VERSION" ]]; then
-    fail_input "Grype ${installed_version} installed, but this action requires ${REQUIRED_GRYPE_VERSION}"
+    fail_input "Grype ${installed_version} installed, but this action requires ${REQUIRED_GRYPE_VERSION}. Leave grype-binary empty and the action installs it itself"
   fi
 }
 

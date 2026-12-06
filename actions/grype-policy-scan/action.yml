@@ -1,7 +1,8 @@
 name: Grype + VEX + BOD/EPSS policy scan
 description: >-
-  Evaluates a locally built image using Grype JSON, project OpenVEX,
-  CISA BOD 26-04 semantics, and a versioned local EPSS amplifier.
+  Scans a locally built image with anchore/scan-action (Grype + project
+  OpenVEX), then scores the findings with CISA BOD 26-04 and a versioned
+  local EPSS amplifier.
 inputs:
   image:
     description: Exact locally built image reference to scan
@@ -17,15 +18,10 @@ inputs:
     description: 'shadow (report only) or enforce (fail on BLOCK / REVIEW_REQUIRED)'
     required: false
     default: shadow
-  grype-binary:
-    description: Path to preinstalled Grype CLI; defaults to grype on PATH
-    required: false
-    default: grype
   grype-version:
     description: >-
-      Exact Grype version the action is tested with (with or without a leading v).
-      The scan fails if the installed Grype reports a different version.
-      Install the same version, e.g. download-grype with grype-version.
+      Exact Grype version (with or without a leading v). anchore/scan-action
+      installs it; the scan fails if the report shows a different version.
     required: false
     default: '0.122.1'
   report-directory:
@@ -42,18 +38,49 @@ outputs:
   report-markdown:
     description: Path to Markdown decision report
     value: ${{ steps.scan.outputs.report_markdown }}
+  grype-json:
+    description: Path to the raw Grype JSON report (VEX already applied)
+    value: ${{ steps.grype.outputs.json }}
 runs:
   using: composite
   steps:
+    # 1. Check the inputs and the VEX file before scanning.
+    - id: prepare
+      shell: bash
+      env:
+        INPUT_VEX_PATH: ${{ inputs.vex-path }}
+        INPUT_EXPOSURE: ${{ inputs.exposure }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_GRYPE_VERSION: ${{ inputs.grype-version }}
+        REPORT_DIR: ${{ inputs.report-directory }}
+      run: python3 "$GITHUB_ACTION_PATH/../../scripts/prepare_scan.py"
+
+    # 2. Anchore installs the pinned Grype and scans with our VEX. The explicit
+    # config stops a project .grype.yaml from ignoring findings. scan-action
+    # always passes --fail-on (severity-cutoff); with fail-build false a hit is
+    # only a warning, and our policy in step 3 decides.
+    - id: grype
+      uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7.4.0
+      with:
+        image: ${{ inputs.image }}
+        grype-version: ${{ steps.prepare.outputs.grype_tag }}
+        vex: ${{ steps.prepare.outputs.vex_file }}
+        config: ${{ github.action_path }}/grype.yaml
+        by-cve: 'true'
+        output-format: json
+        output-file: ${{ steps.prepare.outputs.report_dir }}/grype.json
+        fail-build: 'false'
+        severity-cutoff: critical
+        cache-db: 'false'
+
+    # 3. CISA SSVC lookup, BOD 26-04 + EPSS decision, enforce gate.
     - id: scan
       shell: bash
       env:
         INPUT_IMAGE: ${{ inputs.image }}
-        INPUT_VEX_PATH: ${{ inputs.vex-path }}
         INPUT_EXPOSURE: ${{ inputs.exposure }}
         INPUT_MODE: ${{ inputs.mode }}
-        GRYPE_BIN: ${{ inputs.grype-binary }}
         INPUT_GRYPE_VERSION: ${{ inputs.grype-version }}
-        REPORT_DIR: ${{ inputs.report-directory }}
-      run: bash "$GITHUB_ACTION_PATH/run.sh"
-
+        VEX_FILE: ${{ steps.prepare.outputs.vex_file }}
+        REPORT_DIR: ${{ steps.prepare.outputs.report_dir }}
+      run: python3 "$GITHUB_ACTION_PATH/../../scripts/evaluate_scan.py"

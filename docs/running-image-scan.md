@@ -65,10 +65,6 @@ jobs:
       - uses: azure/use-kubelogin@<reviewed-sha>
         with:
           kubelogin-version: v0.2.22
-      - uses: anchore/scan-action/download-grype@<reviewed-sha>
-        id: grype
-        with:
-          grype-version: v0.122.1
 
       - name: Scan running images
         id: running
@@ -81,7 +77,6 @@ jobs:
           vex-path: vex/openvex.json
           exposure: public
           mode: shadow
-          grype-binary: ${{ steps.grype.outputs.cmd }}
 
       - uses: actions/upload-artifact@<reviewed-sha>
         if: always()
@@ -99,10 +94,6 @@ Same as AKS, with these login and scan steps:
         with:
           role-to-assume: ${{ vars.AWS_SCAN_ROLE_ARN }}
           aws-region: eu-west-1
-      - uses: anchore/scan-action/download-grype@<reviewed-sha>
-        id: grype
-        with:
-          grype-version: v0.122.1
 
       - name: Scan running images
         id: running
@@ -114,7 +105,6 @@ Same as AKS, with these login and scan steps:
           vex-path: vex/openvex.json
           exposure: public
           mode: shadow
-          grype-binary: ${{ steps.grype.outputs.cmd }}
 ```
 
 For private registries other than ACR / ECR, run `docker login` before
@@ -201,7 +191,7 @@ and why.
 | `vex-path` | required | The OpenVEX file. `statements: []` suppresses nothing. |
 | `exposure` | `unknown` | `public` / `internal` / `unknown`, for every image. Unknown is scored as public. |
 | `mode` | `shadow` | `enforce` fails the step (exit 3) unless the result is ALLOW. |
-| `grype-binary` / `grype-version` | `grype` / `0.122.1` | Same as `grype-policy-scan`: the version must match. |
+| `grype-binary` / `grype-version` | empty / `0.122.1` | Same as `grype-policy-scan`: the action installs Grype `grype-version` unless you pass your own `grype-binary`, which must report that version. |
 | `report-directory` | `security-reports/running-images` | Where the reports go. |
 | `pods-file` / `vulnrichment-file` | — | Testing only: replay saved data without cluster or network access. |
 
