@@ -5,9 +5,10 @@ anchore/scan-action has already scanned the image with the project VEX and
 written grype.json (step 2). This step:
 
   1. checks the report was written by the required Grype version,
-  2. looks up CISA-ADP SSVC values for each unsuppressed CVE,
+  2. reads CISA's SSVC values for each unsuppressed CVE from Grype's own
+     database (scripts/grype_ssvc.py), which scan-action downloaded,
   3. scores every finding with the CISA BOD 26-04 decision table and the
-     local EPSS amplifier (scripts/evaluate.py),
+     local EPSS amplifier (scripts/evaluate.py, bod_policy.py),
   4. writes decision.json, report.md, the step outputs and the job summary,
   5. fails in enforce mode unless the admission is ALLOW.
 
@@ -18,7 +19,7 @@ reads the whole file: the imports, constants and `def`s below only define
 things. The `if __name__ == "__main__":` block at the bottom then calls
 main(), main() calls run(), and run() calls the functions in order. The unit
 tests load this file without running main() and call run() themselves, with
-a fake CISA lookup so they need no network.
+a small test database instead of Grype's.
 
 Inputs: environment variables set by action.yml (INPUT_IMAGE, INPUT_MODE,
 INPUT_EXPOSURE, INPUT_GRYPE_VERSION, and VEX_FILE / REPORT_DIR, the absolute
@@ -31,12 +32,15 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-import evaluate              # scripts/evaluate.py: BOD 26-04 + EPSS scoring
-import fetch_vulnrichment    # scripts/fetch_vulnrichment.py: CISA SSVC lookup
+import bod_policy            # scripts/bod_policy.py: BOD 26-04 table + EPSS amplifier
+import evaluate              # scripts/evaluate.py: scores every finding into decision.json
+import grype_ssvc            # scripts/grype_ssvc.py: CISA SSVC from Grype's database
+import report_markdown       # scripts/report_markdown.py: report.md
 
 # Exit codes: GitHub marks the step green for 0 and red for anything else.
 EXIT_OK = 0
-EXIT_INPUT_ERROR = 2     # missing input, or a Grype report we cannot trust
+EXIT_INPUT_ERROR = 2     # missing input, a Grype report we cannot trust,
+                         # or no Grype database / SSVC table
 EXIT_NOT_ALLOWED = 3     # enforce mode and the admission is not ALLOW
 # An unexpected Python error (a bug in the evaluator) exits 1.
 
@@ -123,18 +127,17 @@ def check_grype_version(grype_report: dict, required_version: str) -> None:
         )
 
 
-def fetch_ssvc_data(grype_report: dict, output_path: Path, ssvc_getter) -> dict:
-    """CISA-published SSVC values for each distinct unsuppressed CVE.
-    ssvc_getter looks up one CVE: the real CVE Services call, or a fake in tests."""
-    enrichment = fetch_vulnrichment.collect(grype_report, getter=ssvc_getter)
+def read_ssvc_data(grype_report: dict, output_path: Path, grype_db: Path) -> dict:
+    """CISA SSVC values for each distinct unsuppressed CVE, from Grype's database."""
+    enrichment = grype_ssvc.collect(grype_report, grype_db)
     write_json(output_path, enrichment)
-    print("CISA Vulnrichment:", enrichment["counts"])
+    print("CISA SSVC (Grype DB):", enrichment["counts"])
     return enrichment
 
 
 def score_findings(grype_report: dict, enrichment: dict, inputs: StepInputs) -> dict:
     """BOD 26-04 + EPSS decision; writes decision.json and report.md."""
-    base_table, epss_amplifier, mapping = evaluate.load_policy(POLICY_DIR)
+    base_table, epss_amplifier, mapping = bod_policy.load_policy(POLICY_DIR)
     vex = read_json(inputs.vex_file)  # used for the suppression reasons in the report
 
     decision = evaluate.evaluate(
@@ -149,7 +152,7 @@ def score_findings(grype_report: dict, enrichment: dict, inputs: StepInputs) -> 
     )
 
     write_json(inputs.report_dir / "decision.json", decision)
-    markdown = evaluate.markdown_report(decision)
+    markdown = report_markdown.markdown_report(decision)
     (inputs.report_dir / "report.md").write_text(markdown, encoding="utf-8")
     return decision
 
@@ -172,18 +175,21 @@ def publish_results(admission: str, report_dir: Path, env: dict) -> None:
             summary_file.write(report_markdown.read_text(encoding="utf-8"))
 
 
-def run(env: dict, ssvc_getter=fetch_vulnrichment.fetch_one) -> int:
+def run(env: dict, grype_db: Path | None = None) -> int:
     """The whole step; returns the exit code.
-    ssvc_getter defaults to the real CISA lookup; tests pass a fake one."""
+    grype_db: the Grype database file; by default the one scan-action
+    downloaded into Grype's cache folder. Tests pass a small test database."""
     try:
         inputs = read_inputs(env)
         grype_report = load_grype_report(inputs.report_dir / "grype.json")
         check_grype_version(grype_report, inputs.grype_version)
-    except StepError as exc:
+        if grype_db is None:
+            grype_db = grype_ssvc.grype_db_path(env)
+        enrichment = read_ssvc_data(grype_report, inputs.report_dir / "vulnrichment.json", grype_db)
+    except (StepError, grype_ssvc.GrypeDbError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return EXIT_INPUT_ERROR
 
-    enrichment = fetch_ssvc_data(grype_report, inputs.report_dir / "vulnrichment.json", ssvc_getter)
     decision = score_findings(grype_report, enrichment, inputs)
     admission = decision["admission"]  # ALLOW, BLOCK or REVIEW_REQUIRED
     print(f"Admission decision: {admission} (mode={inputs.mode})")

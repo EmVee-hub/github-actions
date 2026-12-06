@@ -17,7 +17,7 @@ flowchart LR
   B --> C["images.json<br/>unique image digests<br/>+ where each runs"]
   C --> D["docker login<br/>to each ACR / ECR"]
   D --> E["for each image:<br/>grype registry:image@sha256 --vex"]
-  E --> F["CISA-ADP SSVC<br/>once per CVE"]
+  E --> F["CISA SSVC per CVE<br/>from Grype's DB"]
   F --> G["evaluate.py per image<br/>(same as CI)"]
   G --> H["worst image wins<br/>ALLOW / BLOCK / REVIEW_REQUIRED"]
 ```
@@ -33,8 +33,9 @@ flowchart LR
 3. **Scan** each image with `grype registry:<image>@sha256:…`. The digest
    makes it the exact image that runs, and `--vex` applies your VEX file.
 4. **Score** each image with `scripts/evaluate.py`, the same evaluator and
-   policy as the CI action. SSVC is looked up once per CVE for all images,
-   8 lookups at a time.
+   policy as the CI action. CISA's SSVC values come from Grype's own
+   vulnerability DB (`scripts/grype_ssvc.py`), read once for all images:
+   no extra network calls. See [CISA SSVC](../README.md#cisa-ssvc).
 5. **Combine** (`running_images.py summarize`): any BLOCK → **BLOCK**.
    Otherwise any REVIEW_REQUIRED → **REVIEW_REQUIRED**. That includes an
    image Grype couldn't pull, a container without a digest, and an empty
@@ -193,7 +194,7 @@ and why.
 | `mode` | `shadow` | `enforce` fails the step (exit 3) unless the result is ALLOW. |
 | `grype-binary` / `grype-version` | empty / `0.122.1` | Same as `grype-policy-scan`: the action installs Grype `grype-version` unless you pass your own `grype-binary`, which must report that version. |
 | `report-directory` | `security-reports/running-images` | Where the reports go. |
-| `pods-file` / `vulnrichment-file` | — | Testing only: replay saved data without cluster or network access. |
+| `pods-file` / `vulnrichment-file` | — | Testing only: replay saved pods / CISA SSVC results without cluster access or a Grype database. |
 
 Outputs: `admission`, `image-count`, `report-json`, `report-markdown`.
 
@@ -214,6 +215,7 @@ Outputs: `admission`, `image-count`, `report-json`, `report-markdown`.
 | Invalid input, missing tool, wrong Grype version | exit **2** |
 | Cluster login or `kubectl` fails | exit **1**. The message names the step only (e.g. `az failed: get AKS credentials (exit 1)`), never the CLI's error text, which can contain tenant, account or cluster details. |
 | Grype database update fails | exit **1** |
+| Grype database has no SSVC table | exit **2** |
 | A registry login fails | warning; that registry's images can't be scanned |
 | Grype can't pull or scan one image | that image is **REVIEW_REQUIRED** (`scan failed`); see its `grype.log` |
 | `enforce` and the result isn't ALLOW | exit **3**, after all reports are written |

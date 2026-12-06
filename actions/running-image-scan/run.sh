@@ -179,17 +179,26 @@ scan_images() {
   done < <(python3 "$RUNNING_IMAGES" refs --images "$REPORT_DIR/images.json")
 }
 
-# CISA-ADP SSVC for every CVE of every image, looked up once, 8 at a time.
+# The database file Grype updated in scan_images, as Grype reports it.
+# Called inside $(...), where set -e is off, so keep it to one command.
+grype_db_file() {
+  "$GRYPE_BIN" db status -o json \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["path"])'
+}
+
+# CISA SSVC for every CVE of every image, read once from Grype's database.
 fetch_ssvc_data() {
   if [[ -n "$VULNRICHMENT_FILE" ]]; then
     cp "$(path_in_caller_workspace "$VULNRICHMENT_FILE")" "$REPORT_DIR/vulnrichment.json"
     return
   fi
   python3 "$RUNNING_IMAGES" merge --scans-dir "$REPORT_DIR/images" --output "$REPORT_DIR/all-matches.json"
-  python3 "$ACTION_REPO_ROOT/scripts/fetch_vulnrichment.py" \
+  local grype_db
+  grype_db="$(grype_db_file)"
+  python3 "$ACTION_REPO_ROOT/scripts/grype_ssvc.py" \
     --input "$REPORT_DIR/all-matches.json" \
     --output "$REPORT_DIR/vulnrichment.json" \
-    --workers 8
+    --db "$grype_db"
 }
 
 # The same evaluator as grype-policy-scan, once per scanned image.

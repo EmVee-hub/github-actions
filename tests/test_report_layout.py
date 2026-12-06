@@ -1,6 +1,7 @@
 """Regression coverage for obsolete policy columns in GitHub summaries."""
 import unittest
 from test_evaluate import ev, BASE, AMP, MAPPING
+import report_markdown
 
 
 class ReportLayoutTests(unittest.TestCase):
@@ -10,7 +11,7 @@ class ReportLayoutTests(unittest.TestCase):
         for matches in ([], [match]):
             with self.subTest(matches=bool(matches)):
                 report = ev.evaluate({"matches": matches}, "unknown", "demo", BASE, AMP, MAPPING)
-                markdown = ev.markdown_report(report)
+                markdown = report_markdown.markdown_report(report)
                 table = markdown.split("| CVE/advisory", 1)[1].split("## How to read", 1)[0]
                 rows = [line for line in ("| CVE/advisory" + table).splitlines() if line.startswith("|")]
                 self.assertTrue(all(len(row.split("|")) - 2 == 12 for row in rows))

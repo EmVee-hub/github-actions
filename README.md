@@ -15,7 +15,7 @@ Prerequisites in the calling job:
 - Linux runner with Python 3.10+ and Docker (or another Grype-supported image source). Grype **v0.122.1** is installed by [`anchore/scan-action`](https://github.com/anchore/scan-action), which this action runs (see `grype-version`).
 - Source and `vex/openvex.json` checked out.
 - The candidate image built locally in the same job.
-- Network access to download Grype from GitHub, refresh Grype's vulnerability DB and query public CVE Services (`cveawg.mitre.org`).
+- Network access to download Grype from GitHub and refresh Grype's vulnerability DB. Nothing else: CISA's SSVC values come from that DB.
 - Access to the private action repository (if private).
 
 Parameters:
@@ -47,10 +47,10 @@ Example caller step:
 2. Run `anchore/scan-action` (pinned SHA): it installs Grype `grype-version`, refreshes the vulnerability DB (failing if unavailable) and scans the image with `by-cve`, the project `vex` and an explicit empty ignore `config`, writing JSON. Its own severity gate is off (`fail-build: false`); a `critical` hit only shows a warning.
 3. Check the report was written by Grype `grype-version`; fail otherwise.
 4. Ignore `ignoredMatches` for the gate, but retain them in reports.
-5. Look up distinct unsuppressed CVEs in CISA's ADP Vulnrichment data via CVE Services.
+5. Read CISA's SSVC values for distinct unsuppressed CVEs from Grype's own vulnerability DB (see [CISA SSVC](#cisa-ssvc)).
 6. Compute BOD 26-04 outcomes using published SSVC Automatable and Technical Impact when present; otherwise use our defaults.
 7. Apply the local, JSON-configured EPSS percentile-quartile amplifier **after** BOD, preserving KEV and base 3D/3DF decisions.
-8. Produce Grype, Vulnrichment, decision JSON and Markdown summary.
+8. Produce Grype JSON, CISA SSVC JSON (`vulnrichment.json`), decision JSON and a Markdown summary.
 9. In `shadow` mode, report blocking policy decisions without failing. In `enforce`, fail unless decision is `ALLOW`.
 
 ### Policy and safety limits
@@ -70,14 +70,14 @@ not a gate defined by CISA itself. Runtime assessments report final priority
 and VEX applicability but do not enforce deployments. This restores the
 original BOD-led behavior and removes the experimental 5%/10% probability policy.
 
-- The BOD table is a semantic copy of the 16 outcomes of `cisa:DT_BOD2604:1.0.0`, **not the original repository's schema**.
+- The BOD table is CERT/CC's official `cisa:DT_BOD2604:1.0.0` decision table, copied unchanged from the [SSVC project](https://github.com/CERTCC/SSVC/blob/bf3213bc0bd2bf3cf1329c9b48f72d7163a682b1/data/json/decision_tables/cisa/cisa_bod_26_04_1_0_0.json) into `policy/cisa_bod_26_04_1_0_0.json`. A test checks its sha256, so it can't drift from the upstream file.
 - `Automatable` uses the published CISA-ADP SSVC value when available; otherwise defaults to `Y`.
 - Technical Impact: prefer CISA-ADP SSVC; otherwise use the **local heuristic** `T` when CVSS v3 has both `C:H` and `I:H`, `P` for other known C/I, or conservative `T` if unavailable.
 - `KEV=Y` if Grype has nonempty `knownExploited`. If the ID maps to a CVE but no KEV annotation is present, `KEV=N` is **provisional** based on Grype's database, not independently validated against the live CISA catalog. If there is no CVE mapping, `KEV=UNKNOWN` and the action reports `REVIEW_REQUIRED`.
 - Missing EPSS uses the documented neutral Q2 quartile; it does **not** automatically replace a BOD deadline with FSU.
 - This uses policy evaluation only; it does **not** validate that an exposure declaration matches actual networking.
 - OpenVEX statements must be reviewed before being accepted; the sanity check doesn't validate signatures, scope or whether technical justifications are true.
-- CISA SSVC lookup failures (network errors or invalid payload) produce `REVIEW_REQUIRED`, not a silent fallback. No assessment / 404 uses the documented defaults. VEX attestation verification, exposure inventory and production digest promotion remain gaps before enforcement.
+- An unknown CISA SSVC value in Grype's DB produces `REVIEW_REQUIRED`, and a missing DB or SSVC table fails the scan, not a silent fallback. No CISA assessment uses the documented defaults. VEX attestation verification, exposure inventory and production digest promotion remain gaps before enforcement.
 - A `3DF` finding requires incident/forensic follow-up. A blocked CI candidate alone is not proof of existing compromise.
 
 ## Action: `actions/running-image-scan`
@@ -99,18 +99,38 @@ your OpenVEX file, and reports the worst result. See
     mode: shadow
 ```
 
-## CISA Vulnrichment
+## CISA SSVC
 
-The action queries `https://cveawg.mitre.org/api/cve/<CVE-ID>` for each unique CVE in unsuppressed Grype matches. It reads SSVC metrics **only** from the CISA-ADP provider (short name and the published CISA ADP organisation ID). Extracted values and source timestamps are recorded in `security-reports/vulnrichment.json`.
+BOD 26-04 needs CISA's SSVC **Automatable** and **Technical Impact** for each CVE. Grype (0.120.0 and later) already stores them: its vulnerability DB has a table `ssvc_handles`, built from NVD's copy of CISA's ADP assessment and refreshed whenever Anchore rebuilds the DB (daily). The actions read it with [`scripts/grype_ssvc.py`](scripts/grype_ssvc.py) (Python's built-in `sqlite3`, read-only), so there are no extra network calls. Only rows from CISA-ADP (organisation `134c704f-9b21-4f2e-91b3-4a467353bcc0`, role `CISA Coordinator`) count; with several, the newest wins. Values and timestamps are recorded in `security-reports/vulnrichment.json`.
 
-| CISA lookup | Action |
+| SSVC in Grype's DB | Action |
 |---|---|
-| Found | Use CISA Automatable and Technical Impact |
-| No SSVC or 404 | Use the documented local defaults |
-| Timeout, HTTP 429/5xx or invalid published SSVC | `REVIEW_REQUIRED` |
+| CISA row found | Use CISA Automatable and Technical Impact |
+| No CISA row | Use the documented local defaults |
+| CISA row with an unknown value | `REVIEW_REQUIRED` |
+| DB or `ssvc_handles` table missing | The scan fails (fail closed) |
 | No CVE mapping | `REVIEW_REQUIRED` under existing KEV-UNKNOWN policy |
 
-Do not equate SSVC `Exploitation: none` with `KEV=N`. A CVE lookup is **not** an independent KEV catalog verification.
+Grype doesn't put SSVC in its scan JSON yet ([anchore/grype#3725](https://github.com/anchore/grype/pull/3725)), so this reads an internal table. It's stable because `grype-version` is pinned; check `scripts/grype_ssvc.py` when bumping it. Checked on 2026-12-06 with Grype 0.122.1: for a `debian:12` scan, all 108 CVEs matched the live CVE Services values.
+
+Do not equate SSVC `Exploitation: none` with `KEV=N`. SSVC is **not** an independent KEV catalog verification.
+
+## Where the code lives
+
+All step logic is Python in [`scripts/`](scripts/), one job per file:
+
+| File | Job |
+|---|---|
+| `prepare_scan.py` | grype-policy-scan step 1: check inputs and the VEX file, pick the Grype version |
+| `evaluate_scan.py` | grype-policy-scan step 3: SSVC, scoring, outputs, job summary, enforce |
+| `grype_ssvc.py` | CISA SSVC values from Grype's database |
+| `evaluate.py` | builds `decision.json` for one image (also the command running-image-scan runs per image) |
+| `grype_match.py` | reads one Grype match: CVE, KEV, EPSS, CVSS impact guess, VEX reason |
+| `bod_policy.py` | BOD 26-04 outcome, EPSS amplifier and guards, CI gate per finding |
+| `report_markdown.py` | `report.md`; its fixed text is in `report_guide.md` |
+| `running_images.py` | running-image-scan: list, merge and summarize images |
+| `runtime_workloads.py` | running-image-scan: running containers and their digests from `kubectl get pods` |
+| `validate_vex.py` | checks the OpenVEX file's structure before a scan |
 
 ## Run tests
 
@@ -160,7 +180,9 @@ Do **not** upload live scan results into this public repository.
 The single active EPSS amplifier is the `table` in
 [`policy/epss-amplifier.json`](policy/epss-amplifier.json).
 Its Q1–Q4 thresholds use **EPSS percentile**, not EPSS probability.
-Both CI and runtime load that JSON at evaluation time. The BOD decision-table
-file `policy/bod-26-04.json` remains unchanged. The old probability override
+Both CI and runtime load that JSON at evaluation time. The BOD decision table
+`policy/cisa_bod_26_04_1_0_0.json` is CERT/CC's file, unchanged.
+`tests/test_policy_files.py` checks both files (16 BOD combinations, every
+outcome and quartile in the amplifier, no 3DF created by EPSS). The old probability override
 and alternate action switch are removed; review and update caller action SHA pins
 when changing this policy.
