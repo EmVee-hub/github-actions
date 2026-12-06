@@ -83,4 +83,4 @@ runs:
         INPUT_GRYPE_VERSION: ${{ inputs.grype-version }}
         VEX_FILE: ${{ steps.prepare.outputs.vex_file }}
         REPORT_DIR: ${{ steps.prepare.outputs.report_dir }}
-      run: bash "$GITHUB_ACTION_PATH/evaluate.sh"
+      run: python3 "$GITHUB_ACTION_PATH/../../scripts/evaluate_scan.py"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Grype policy scan, step 1 of 3: check the inputs and the project VEX.
 
-Runs before anchore/scan-action scans the image (step 2) and evaluate.sh
+Runs before anchore/scan-action scans the image (step 2) and evaluate_scan.py
 scores the findings (step 3). Inputs arrive as environment variables from
 action.yml. Writes these step outputs to GITHUB_OUTPUT:
 
