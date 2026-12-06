@@ -271,52 +271,22 @@ def evaluate(data: dict, exposure: str, image: str, base: dict, amp: dict,
         "vulnrichment_counts": dict(Counter(f["vulnrichment_status"] for f in findings)),
         "findings": findings,
         "ignored_matches": ignored,
-        "warnings": [
-            "CISA BOD 26-04 drives decisions; the configured EPSS quartile amplifier applies only after BOD.",
-            "Missing EPSS uses the declared neutral Q2 bin; KEV and BOD urgent guards remain unchanged.",
-            "Only final 3D/3DF outcomes block CI (incomplete decisions require review).",
-            "CISA SSVC values from Grype's database are preferred; missing SSVC uses local defaults. Unreadable values require review.",
-            "KEV=N is provisional based on absence from completed Grype DB enrichment; direct CISA catalog freshness is not separately verified.",
-            "VEX ignore results must be reviewed for precise product/component scope before enforcement."
-        ]
     }
 
 
-def report_legend(report: dict) -> list[str]:
-    lines = ["", "## How to read and use this report", "",
-             "1. Check Admission. ALLOW permits the image under the selected policy. BLOCK requires remediation or a reviewed, correctly scoped disposition. REVIEW_REQUIRED means assessment data is incomplete.",
-             "2. Use Final for the local remediation target and Base for the original BOD result. Group repeated CVEs across packages when reviewing.",
-             "3. Review the VEX-suppressed section for applicability evidence. FSU findings stay visible and are reassessed on subsequent scans.",
-             "",
-             "| Field | Meaning |", "|---|---|",
-             "| KEV | Y = listed as known exploited in the available intelligence; N = absent from the scan database enrichment, subject to its freshness. |",
-             "| PE | Public exposure. Y = public or conservatively assumed public when unknown; N = declared internal. |",
-             "| Automatable | Y/N = exploitation can/cannot be automated according to SSVC or the recorded fallback. |",
-             "| TI | P = Partial technical impact; T = Total. |",
-             "| SSVC lookup | FOUND = CISA values available; NO_SSVC / NO_RECORD = defaults used; lookup failures require review. |",
-             "| Severity | Scanner/vendor severity. The BOD 26-04 decision table uses KEV, exposure, automatable and technical impact. |",
-             "| EPSS bin | Q1–Q4 are FIRST EPSS percentile quartiles; missing EPSS uses neutral Q2. |",
-             "| Base / Final | CISA BOD 26-04 outcome / EPSS-amplified final outcome; 3DF includes forensic follow-up. |",
-             "| FSU | Address at a future scheduled upgrade/rebuild; no separate fixed-day deadline. Reevaluate each scan. |",
-             "| Decision rule | KEV_GUARD and URGENT_BASE_GUARD preserve BOD outcomes; AMPLIFIED applies the local EPSS table. |",
-             "",
-             "In enforce mode, BLOCK and REVIEW_REQUIRED fail the scan step. Shadow mode reports those decisions while allowing the step to complete.",
-             "Download the security-* artifact: report.md is this summary; decision.json includes EPSS probability, input sources and decisions; grype.json and vulnrichment.json contain the scan and enrichment evidence."]
-    table = report["amplifier_table"]
-    lines += ["", "### Active BOD + EPSS quartile policy", "",
-              "CISA BOD 26-04 is evaluated first. The local EPSS amplifier is",
-              "configured in policy/epss-amplifier.json. KEV and base 3D/3DF outcomes",
-              "cannot be downgraded; EPSS cannot create a 3DF investigation.", "",
-              "| BOD base | Q1 | Q2 | Q3 | Q4 |",
-              "|---|---|---|---|---|"]
-    for base in ("FSU", "60D", "14D", "3D", "3DF"):
-        cells = [table[base][q] for q in ("Q1", "Q2", "Q3", "Q4")]
-        lines.append("| " + " | ".join([base, *cells]) + " |")
-    lines += ["", "The table is only applied where guards permit it.",
-              "Final 3D/3DF → BLOCK in enforce mode; FSU/60D/14D → ALLOW.",
-              "Incomplete assessment → REVIEW_REQUIRED; VEX-ignored matches remain visible."]
+# The fixed "how to read" text of every report, with {amplifier_table} filled in.
+REPORT_GUIDE_FILE = Path(__file__).resolve().parent / "report_guide.md"
 
-    return lines
+
+def report_guide(report: dict) -> list[str]:
+    table = report["amplifier_table"]
+    table_rows = []
+    for base in ("FSU", "60D", "14D", "3D", "3DF"):
+        cells = [base] + [table[base][quartile] for quartile in ("Q1", "Q2", "Q3", "Q4")]
+        table_rows.append("| " + " | ".join(cells) + " |")
+    guide = REPORT_GUIDE_FILE.read_text(encoding="utf-8")
+    guide = guide.replace("{amplifier_table}", "\n".join(table_rows))
+    return guide.rstrip("\n").split("\n")
 
 
 def markdown_report(report: dict) -> str:
@@ -342,7 +312,7 @@ def markdown_report(report: dict) -> str:
         lines.append("| " + " | ".join(esc(c) for c in cells) + " |")
     if not report["findings"]:
         lines.append("| No active findings | — | — | — | — | — | — | — | — | — | — | — |")
-    lines += report_legend(report)
+    lines += report_guide(report)
     lines += ["","## VEX-suppressed findings","","VEX can change **applicability**, not the CVE severity. Only findings accepted by Grype's VEX matching are excluded from the active gate; the original records remain below.",""]
     if report["ignored_matches"]:
         lines += ["| Vulnerability | Package | Ignore evidence | Reason |","|---|---|---|---|"]
@@ -353,7 +323,6 @@ def markdown_report(report: dict) -> str:
                 [item.get("vulnerability_id"), item.get("package"), reasons or "unknown", item.get("reason") or "Not provided"]) + " |")
     else:
         lines.append("_No findings suppressed. Having a VEX document alone does not prove a statement matched._")
-    lines += ["", "## Known PoC limits", ""] + ["- " + str(w) for w in report["warnings"]]
     return "\n".join(lines) + "\n"
 
 

@@ -109,7 +109,10 @@ class PolicyTests(unittest.TestCase):
         self.assertNotIn("## 1. Legend", md)
         self.assertIn("## How to read and use this report", md)
         self.assertLess(md.index("## Scan results"), md.index("## VEX-suppressed findings"))
-        self.assertLess(md.index("## VEX-suppressed findings"), md.index("## Known PoC limits"))
+        self.assertLess(md.index("## How to read and use this report"), md.index("## VEX-suppressed findings"))
+        self.assertIn("| 60D | FSU | 60D | 14D | 3D |", md)  # amplifier table filled into the guide
+        self.assertNotIn("{amplifier_table}", md)
+        self.assertNotIn("## Known PoC limits", md)  # limits are in the README
         for column in ("| KEV |", "| PE |", "| Automatable |", "| TI |", "| EPSS bin |", "| Base |", "| Final |", "| Decision rule |"):
             self.assertIn(column, md)
         self.assertIn("VEX-suppressed", md)
