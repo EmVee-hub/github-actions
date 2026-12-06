@@ -115,5 +115,56 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("VEX-suppressed", md)
 
 
+
+SSVC_CVE = "CVE-2026-51669"
+
+
+def one_match_report():
+    return {"matches": [{"vulnerability": {"id": SSVC_CVE, "cvss": []},
+                         "artifact": {"name": "test-pkg"}}]}
+
+
+class CisaSsvcPolicyTests(unittest.TestCase):
+    """How CISA SSVC results (from grype_ssvc.py) feed the BOD 26-04 decision."""
+
+    def first_finding(self, ssvc_result):
+        enrichment = {"cves": {SSVC_CVE: ssvc_result}}
+        report = ev.evaluate(one_match_report(), "public", "test", BASE, AMP, MAPPING, enrichment)
+        return report["findings"][0]
+
+    def test_cisa_values_preferred_over_defaults(self):
+        finding = self.first_finding({"status": "FOUND", "automatable": "N", "technical_impact": "T"})
+        self.assertEqual(finding["automatable"], "N")
+        self.assertEqual(finding["technical_impact"], "T")
+        self.assertEqual(finding["base_outcome"], "14D")
+        self.assertEqual(finding["automatable_source"], "CISA_SSVC_GRYPE_DB")
+
+    def test_no_assessment_uses_default(self):
+        finding = self.first_finding({"status": "NO_SSVC"})
+        self.assertEqual(finding["automatable"], "Y")
+        self.assertEqual(finding["technical_impact_source"], "LOCAL_CONSERVATIVE_DEFAULT")
+
+    def test_unreadable_values_require_review(self):
+        for status in ("INVALID_SSVC", "FETCH_ERROR"):
+            with self.subTest(status=status):
+                enrichment = {"cves": {SSVC_CVE: {"status": status}}}
+                decision = ev.evaluate(one_match_report(), "public", "test", BASE, AMP, MAPPING, enrichment)
+                self.assertEqual(decision["admission"], "REVIEW_REQUIRED")
+
+    def test_markdown_decision_rule_column_and_vex_evidence(self):
+        """Per-scan reports retain rule fields and VEX evidence without repeating the legend."""
+        sample = json.loads((ROOT / "tests/fixtures/grype-sample.json").read_text())
+        report = ev.markdown_report(ev.evaluate(sample, "public", "demo", BASE, AMP, MAPPING))
+        self.assertNotIn("Decision rule legend", report)
+        self.assertIn("## Scan results", report)
+        self.assertIn("VEX-suppressed findings", report)
+        self.assertIn("CVE-2024-00003", report)
+        self.assertIn("Decision rule |", report)
+
+    def test_report_without_vex_has_explicit_empty_message(self):
+        report = ev.evaluate({"matches": []}, "internal", "demo", BASE, AMP, MAPPING)
+        self.assertIn("No findings suppressed", ev.markdown_report(report))
+
+
 if __name__ == "__main__":
     unittest.main()

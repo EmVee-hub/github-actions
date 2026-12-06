@@ -9,6 +9,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+from ssvc_test_db import make_grype_db, ssvc_row
 spec = importlib.util.spec_from_file_location("evaluate_scan", ROOT / "scripts/evaluate_scan.py")
 evaluate_scan = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(evaluate_scan)
@@ -17,13 +19,11 @@ GRYPE_SAMPLE = ROOT / "tests/fixtures/grype-sample.json"
 EMPTY_VEX = ROOT / "tests/fixtures/running-images/openvex.json"
 
 
-def no_cisa_record(cve):
-    return {"status": "NO_RECORD", "reason": "test: no lookup"}
-
-
 class EvaluateScanTests(unittest.TestCase):
     def setUp(self):
         self.report_dir = Path(tempfile.mkdtemp())
+        # Grype's database with no CISA assessment for the sample CVEs.
+        self.grype_db = make_grype_db(Path(tempfile.mkdtemp()), [ssvc_row("CVE-2000-0001")])
         self.env = {
             "INPUT_IMAGE": "test-image:latest",
             "VEX_FILE": str(EMPTY_VEX),
@@ -43,7 +43,7 @@ class EvaluateScanTests(unittest.TestCase):
     def run_step(self, **env):
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            code = evaluate_scan.run({**self.env, **env}, ssvc_getter=no_cisa_record)
+            code = evaluate_scan.run({**self.env, **env}, grype_db=self.grype_db)
         return code, stdout.getvalue(), stderr.getvalue()
 
     def outputs(self):
@@ -101,6 +101,25 @@ class EvaluateScanTests(unittest.TestCase):
         code, _, stderr = self.run_step()
         self.assertEqual(code, evaluate_scan.EXIT_INPUT_ERROR)
         self.assertIn("no descriptor.version", stderr)
+
+    def test_missing_grype_database_is_an_error(self):
+        self.write_grype_report()
+        env = {**self.env, "GRYPE_DB_CACHE_DIR": str(self.report_dir / "no-cache")}
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+            code = evaluate_scan.run(env)
+        self.assertEqual(code, evaluate_scan.EXIT_INPUT_ERROR)
+        self.assertIn("Grype database not found", stderr.getvalue())
+
+    def test_cisa_values_from_grype_db_are_used(self):
+        self.write_grype_report()
+        self.grype_db = make_grype_db(Path(tempfile.mkdtemp()), [ssvc_row("CVE-2025-00001")])
+        self.run_step()
+        ssvc = json.loads((self.report_dir / "vulnrichment.json").read_text())
+        self.assertEqual(ssvc["cves"]["CVE-2025-00001"]["status"], "FOUND")
+        decision = json.loads((self.report_dir / "decision.json").read_text())
+        sources = {f["automatable_source"] for f in decision["findings"]}
+        self.assertIn("CISA_SSVC_GRYPE_DB", sources)
 
     def test_missing_input_is_an_error(self):
         self.write_grype_report()

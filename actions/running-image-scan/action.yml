@@ -59,7 +59,7 @@ inputs:
     required: false
     default: ''
   vulnrichment-file:
-    description: 'Testing only: saved CISA-ADP SSVC lookup instead of calling CVE Services'
+    description: 'Testing only: saved CISA SSVC results instead of reading them from the Grype database'
     required: false
     default: ''
 outputs:

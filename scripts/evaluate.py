@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Grype JSON + CISA Vulnrichment -> BOD 26-04 -> EPSS evaluator.
+"""Grype JSON + CISA SSVC (from Grype's database) -> BOD 26-04 -> EPSS evaluator.
 
 The network lookup is kept separate so this evaluator remains deterministic.
 """
@@ -142,8 +142,8 @@ def make_decision(match: dict, exposure: str, mapping: dict, amp: dict,
     cisa_status = cisa.get("status")
     automatable, automatable_source = "Y", "SSVC_DEFAULT_MISSING_VULNRICHMENT"
     if cisa_status == "FOUND":
-        automatable, automatable_source = cisa["automatable"], "CISA_VULNRICHMENT_ADP"
-        ti, ti_source = cisa["technical_impact"], "CISA_VULNRICHMENT_ADP"
+        automatable, automatable_source = cisa["automatable"], "CISA_SSVC_GRYPE_DB"
+        ti, ti_source = cisa["technical_impact"], "CISA_SSVC_GRYPE_DB"
     pe = "N" if exposure == "internal" else "Y"
     row = {
         "vulnerability_id": vuln.get("id"),
@@ -160,7 +160,6 @@ def make_decision(match: dict, exposure: str, mapping: dict, amp: dict,
         "vulnrichment_status": cisa_status,
         "vulnrichment_version": cisa.get("ssvc_version"),
         "vulnrichment_timestamp": cisa.get("ssvc_timestamp"),
-        "vulnrichment_source_url": cisa.get("url"),
         "vulnrichment_error": cisa.get("reason") if cisa_status in ("FETCH_ERROR", "INVALID_SSVC") else None,
         "technical_impact": ti,
         "technical_impact_source": ti_source,
@@ -271,7 +270,7 @@ def evaluate(data: dict, exposure: str, image: str, base: dict, amp: dict,
             "CISA BOD 26-04 drives decisions; the configured EPSS quartile amplifier applies only after BOD.",
             "Missing EPSS uses the declared neutral Q2 bin; KEV and BOD urgent guards remain unchanged.",
             "Only final 3D/3DF outcomes block CI (incomplete decisions require review).",
-            "CISA Vulnrichment ADP values are preferred; missing SSVC uses local defaults. Lookup failures require review.",
+            "CISA SSVC values from Grype's database are preferred; missing SSVC uses local defaults. Unreadable values require review.",
             "KEV=N is provisional based on absence from completed Grype DB enrichment; direct CISA catalog freshness is not separately verified.",
             "VEX ignore results must be reviewed for precise product/component scope before enforcement."
         ]
@@ -358,7 +357,7 @@ def main() -> None:
     p.add_argument("--input", required=True)
     p.add_argument("--policy-dir", required=True)
     p.add_argument("--image", required=True)
-    p.add_argument("--vulnrichment", help="CVE Services CISA-ADP lookup JSON from fetch_vulnrichment.py")
+    p.add_argument("--vulnrichment", help="CISA SSVC JSON from grype_ssvc.py")
     p.add_argument("--exposure", choices=("public", "internal", "unknown"), default="unknown")
     p.add_argument("--vex", help="OpenVEX document for display-only suppression reasons")
     p.add_argument("--output", required=True)

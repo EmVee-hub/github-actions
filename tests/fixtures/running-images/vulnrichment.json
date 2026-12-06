@@ -1,6 +1,5 @@
 {
-  "source": "CVE_SERVICES_CISA_ADP",
-  "fetched_at": "2026-12-03T00:00:00+00:00",
+  "source": "GRYPE_DB_CISA_SSVC",
   "cves": {
     "CVE-2025-00001": {
       "status": "NO_SSVC"
@@ -11,5 +10,6 @@
   },
   "counts": {
     "NO_SSVC": 2
-  }
+  },
+  "grype_db": "test fixture"
 }
