@@ -115,6 +115,23 @@ Grype doesn't put SSVC in its scan JSON yet ([anchore/grype#3725](https://github
 
 Do not equate SSVC `Exploitation: none` with `KEV=N`. SSVC is **not** an independent KEV catalog verification.
 
+## Where the code lives
+
+All step logic is Python in [`scripts/`](scripts/), one job per file:
+
+| File | Job |
+|---|---|
+| `prepare_scan.py` | grype-policy-scan step 1: check inputs and the VEX file, pick the Grype version |
+| `evaluate_scan.py` | grype-policy-scan step 3: SSVC, scoring, outputs, job summary, enforce |
+| `grype_ssvc.py` | CISA SSVC values from Grype's database |
+| `evaluate.py` | builds `decision.json` for one image (also the command running-image-scan runs per image) |
+| `grype_match.py` | reads one Grype match: CVE, KEV, EPSS, CVSS impact guess, VEX reason |
+| `bod_policy.py` | BOD 26-04 outcome, EPSS amplifier and guards, CI gate per finding |
+| `report_markdown.py` | `report.md`; its fixed text is in `report_guide.md` |
+| `running_images.py` | running-image-scan: list, merge and summarize images |
+| `runtime_workloads.py` | running-image-scan: running containers and their digests from `kubectl get pods` |
+| `validate_vex.py` | checks the OpenVEX file's structure before a scan |
+
 ## Run tests
 
 ```bash

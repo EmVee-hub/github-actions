@@ -8,7 +8,7 @@ written grype.json (step 2). This step:
   2. reads CISA's SSVC values for each unsuppressed CVE from Grype's own
      database (scripts/grype_ssvc.py), which scan-action downloaded,
   3. scores every finding with the CISA BOD 26-04 decision table and the
-     local EPSS amplifier (scripts/evaluate.py),
+     local EPSS amplifier (scripts/evaluate.py, bod_policy.py),
   4. writes decision.json, report.md, the step outputs and the job summary,
   5. fails in enforce mode unless the admission is ALLOW.
 
@@ -32,8 +32,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-import evaluate              # scripts/evaluate.py: BOD 26-04 + EPSS scoring
+import bod_policy            # scripts/bod_policy.py: BOD 26-04 table + EPSS amplifier
+import evaluate              # scripts/evaluate.py: scores every finding into decision.json
 import grype_ssvc            # scripts/grype_ssvc.py: CISA SSVC from Grype's database
+import report_markdown       # scripts/report_markdown.py: report.md
 
 # Exit codes: GitHub marks the step green for 0 and red for anything else.
 EXIT_OK = 0
@@ -135,7 +137,7 @@ def read_ssvc_data(grype_report: dict, output_path: Path, grype_db: Path) -> dic
 
 def score_findings(grype_report: dict, enrichment: dict, inputs: StepInputs) -> dict:
     """BOD 26-04 + EPSS decision; writes decision.json and report.md."""
-    base_table, epss_amplifier, mapping = evaluate.load_policy(POLICY_DIR)
+    base_table, epss_amplifier, mapping = bod_policy.load_policy(POLICY_DIR)
     vex = read_json(inputs.vex_file)  # used for the suppression reasons in the report
 
     decision = evaluate.evaluate(
@@ -150,7 +152,7 @@ def score_findings(grype_report: dict, enrichment: dict, inputs: StepInputs) -> 
     )
 
     write_json(inputs.report_dir / "decision.json", decision)
-    markdown = evaluate.markdown_report(decision)
+    markdown = report_markdown.markdown_report(decision)
     (inputs.report_dir / "report.md").write_text(markdown, encoding="utf-8")
     return decision
 

@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from test_evaluate import ev, BASE, AMP, MAPPING, ROOT
+import bod_policy
+import report_markdown
 
 
 def synthetic_match(percentile=.01, probability=.001, *, exploited=False,
@@ -59,28 +61,28 @@ class DecisionTableAuthorityTests(unittest.TestCase):
 
     def test_amplifier_is_driven_by_json_not_a_hardcoded_threshold(self):
         policy = copy.deepcopy(AMP)
-        self.assertEqual(ev.apply_amp("60D", "N", .90, AMP)[0], "3D")
+        self.assertEqual(bod_policy.apply_amp("60D", "N", .90, AMP)[0], "3D")
         policy["table"]["60D"]["Q4"] = "14D"
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            shutil.copy(ROOT / "policy" / ev.BOD_TABLE_FILE, root / ev.BOD_TABLE_FILE)
-            (root / ev.EPSS_AMPLIFIER_FILE).write_text(json.dumps(policy))
-            loaded_base, loaded_amp, loaded_mapping = ev.load_policy(root)
+            shutil.copy(ROOT / "policy" / bod_policy.BOD_TABLE_FILE, root / bod_policy.BOD_TABLE_FILE)
+            (root / bod_policy.EPSS_AMPLIFIER_FILE).write_text(json.dumps(policy))
+            loaded_base, loaded_amp, loaded_mapping = bod_policy.load_policy(root)
             self.assertEqual(loaded_mapping, MAPPING)
             self.assertEqual(loaded_base["id"], BASE["id"])
-            self.assertEqual(ev.apply_amp("60D", "N", .90, loaded_amp)[0], "14D")
+            self.assertEqual(bod_policy.apply_amp("60D", "N", .90, loaded_amp)[0], "14D")
 
     def test_cannot_create_new_3df_via_amplifier(self):
         # tests/test_policy_files.py rejects such a file; this is the runtime guard.
         policy = copy.deepcopy(AMP)
         policy["table"]["FSU"]["Q4"] = "3DF"
         with self.assertRaisesRegex(ValueError, "EPSS must not create 3DF"):
-            ev.apply_amp("FSU", "N", .90, policy)
+            bod_policy.apply_amp("FSU", "N", .90, policy)
 
     def test_report_shows_active_quartile_table(self):
         report = ev.evaluate({"matches": [synthetic_match()]},
                              "public", "demo:sha", BASE, AMP, MAPPING)
-        md = ev.markdown_report(report)
+        md = report_markdown.markdown_report(report)
         self.assertIn("Active BOD + EPSS quartile policy", md)
         self.assertIn("| 60D | FSU | 60D | 14D | 3D |", md)
         self.assertNotIn("POC_KEV_URGENT", md)
