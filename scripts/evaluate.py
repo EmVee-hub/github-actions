@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Grype JSON + CISA SSVC (from Grype's database) -> BOD 26-04 -> EPSS evaluator.
 
-The network lookup is kept separate so this evaluator remains deterministic.
+No network access: every input comes from files, so the result is deterministic.
 """
 from __future__ import annotations
 
@@ -116,6 +116,24 @@ def technical_impact(match: dict) -> tuple[str, str]:
     return "T", "LOCAL_CONSERVATIVE_DEFAULT"
 
 
+def exposure_values(exposure: str) -> tuple[str, str]:
+    """BOD 26-04 "publicly exposed" (Y/N) and where it came from.
+    Only a declared "internal" is N; "unknown" is treated as public."""
+    publicly_exposed = "N" if exposure == "internal" else "Y"
+    if exposure in ("public", "internal"):
+        return publicly_exposed, "PROJECT_DECLARATION"
+    return publicly_exposed, "UNKNOWN_DEFAULT_PUBLIC"
+
+
+def finding_admission(finding: dict) -> str:
+    """CI gate per finding: incomplete -> review, final 3D/3DF -> block."""
+    if finding["status"] == "INCOMPLETE":
+        return "REVIEW_REQUIRED"
+    if finding["final_outcome"] in ("3D", "3DF"):
+        return "BLOCK"
+    return "ALLOW"
+
+
 def cisa_values(cve: str | None, enrichment: dict | None) -> dict:
     if not cve:
         return {"status": "NO_CVE"}
@@ -140,7 +158,7 @@ def make_decision(match: dict, exposure: str, mapping: dict, amp: dict,
     if cisa_status == "FOUND":
         automatable, automatable_source = cisa["automatable"], "CISA_SSVC_GRYPE_DB"
         ti, ti_source = cisa["technical_impact"], "CISA_SSVC_GRYPE_DB"
-    pe = "N" if exposure == "internal" else "Y"
+    pe, _ = exposure_values(exposure)
     row = {
         "vulnerability_id": vuln.get("id"),
         "cve": cve,
@@ -150,7 +168,6 @@ def make_decision(match: dict, exposure: str, mapping: dict, amp: dict,
         "kev": kev,
         "kev_source": kev_source,
         "publicly_exposed": pe,
-        "exposure_source": "PROJECT_DECLARATION" if exposure in ("public", "internal") else "UNKNOWN_DEFAULT_PUBLIC",
         "automatable": automatable,
         "automatable_source": automatable_source,
         "vulnrichment_status": cisa_status,
@@ -174,7 +191,6 @@ def make_decision(match: dict, exposure: str, mapping: dict, amp: dict,
     row.update({"base_outcome": base, "final_outcome": final,
                 "epss_bin": bin_name, "rule": rule, "status": "EVALUATED"})
     return row
-
 
 
 def suppression_reason(match: dict, vex: dict | None) -> str:
@@ -230,19 +246,19 @@ def evaluate(data: dict, exposure: str, image: str, base: dict, amp: dict,
                         "applied_ignore_rules": match.get("appliedIgnoreRules", []),
                         "reason": suppression_reason(match, vex)})
     counts = Counter(f.get("final_outcome") or "INCOMPLETE" for f in findings)
-    admission_counts = Counter(
-        f.get("admission") or (
-            "REVIEW_REQUIRED" if f["status"] == "INCOMPLETE" else
-            "BLOCK" if f["final_outcome"] in ("3D", "3DF") else "ALLOW"
-        ) for f in findings)
-    decision = "BLOCK" if admission_counts["BLOCK"] else (
-        "REVIEW_REQUIRED" if admission_counts["REVIEW_REQUIRED"] else "ALLOW")
+    admission_counts = Counter(finding_admission(f) for f in findings)
+    if admission_counts["BLOCK"]:
+        decision = "BLOCK"
+    elif admission_counts["REVIEW_REQUIRED"]:
+        decision = "REVIEW_REQUIRED"
+    else:
+        decision = "ALLOW"
+    publicly_exposed, exposure_source = exposure_values(exposure)
     return {
         "image": image,
         "exposure_input": exposure,
-        "publicly_exposed": "N" if exposure == "internal" else "Y",
-        "exposure_source": ("PROJECT_DECLARATION" if exposure in ("public", "internal")
-                            else "UNKNOWN_DEFAULT_PUBLIC"),
+        "publicly_exposed": publicly_exposed,
+        "exposure_source": exposure_source,
         "assessed_at": datetime.now(timezone.utc).isoformat(),
         "model": base["id"],
         "amplifier": amp["id"],
@@ -250,7 +266,6 @@ def evaluate(data: dict, exposure: str, image: str, base: dict, amp: dict,
         "amplifier_table": amp["table"],
         "admission_policy": "LOCAL:BOD2604_EPSS_QUARTILE_CI:1.0.0",
         "admission_counts": dict(admission_counts),
-        "provisional_count": admission_counts["PROVISIONAL"],
         "counts": dict(counts),
         "vex_ignored_count": len(ignored),
         "vulnrichment_counts": dict(Counter(f["vulnrichment_status"] for f in findings)),
@@ -365,6 +380,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-
-
