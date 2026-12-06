@@ -53,7 +53,7 @@ runs:
         INPUT_MODE: ${{ inputs.mode }}
         INPUT_GRYPE_VERSION: ${{ inputs.grype-version }}
         REPORT_DIR: ${{ inputs.report-directory }}
-      run: bash "$GITHUB_ACTION_PATH/prepare.sh"
+      run: python3 "$GITHUB_ACTION_PATH/../../scripts/prepare_scan.py"
 
     # 2. Anchore installs the pinned Grype and scans with our VEX. The explicit
     # config stops a project .grype.yaml from ignoring findings. scan-action

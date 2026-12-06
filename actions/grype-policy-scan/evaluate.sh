@@ -3,7 +3,7 @@
 # anchore/scan-action wrote (step 2, with the project VEX) with the CISA
 # BOD 26-04 decision table and the local EPSS amplifier.
 # Inputs arrive as environment variables from action.yml; VEX_FILE and
-# REPORT_DIR are the absolute paths prepare.sh resolved (step 1).
+# REPORT_DIR are the absolute paths scripts/prepare_scan.py resolved (step 1).
 # Exit codes: 0 finished, 1 evaluator error, 2 unexpected Grype report,
 # 3 enforce mode and the admission is not ALLOW.
 set -euo pipefail
@@ -12,8 +12,8 @@ set -euo pipefail
 ACTION_REPO_ROOT="$(cd "${GITHUB_ACTION_PATH}/../.." && pwd)"
 
 IMAGE="${INPUT_IMAGE:?Image must be specified}"
-VEX_FILE="${VEX_FILE:?VEX file must be resolved by prepare.sh}"
-REPORT_DIR="${REPORT_DIR:?Report directory must be resolved by prepare.sh}"
+VEX_FILE="${VEX_FILE:?VEX file must be resolved by prepare_scan.py}"
+REPORT_DIR="${REPORT_DIR:?Report directory must be resolved by prepare_scan.py}"
 EXPOSURE="${INPUT_EXPOSURE:-unknown}"
 MODE="${INPUT_MODE:-shadow}"
 REQUIRED_GRYPE_VERSION="${INPUT_GRYPE_VERSION:-0.122.1}"
