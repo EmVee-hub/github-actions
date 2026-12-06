@@ -5,6 +5,7 @@ The removed 5%/10% probability shortcut must never silently override BOD.
 """
 import copy
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -62,22 +63,19 @@ class DecisionTableAuthorityTests(unittest.TestCase):
         policy["table"]["60D"]["Q4"] = "14D"
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            (root / "bod-26-04.json").write_text(json.dumps(BASE))
-            (root / "epss-amplifier.json").write_text(json.dumps(policy))
+            shutil.copy(ROOT / "policy" / ev.BOD_TABLE_FILE, root / ev.BOD_TABLE_FILE)
+            (root / ev.EPSS_AMPLIFIER_FILE).write_text(json.dumps(policy))
             loaded_base, loaded_amp, loaded_mapping = ev.load_policy(root)
             self.assertEqual(loaded_mapping, MAPPING)
             self.assertEqual(loaded_base["id"], BASE["id"])
             self.assertEqual(ev.apply_amp("60D", "N", .90, loaded_amp)[0], "14D")
 
     def test_cannot_create_new_3df_via_amplifier(self):
+        # tests/test_policy_files.py rejects such a file; this is the runtime guard.
         policy = copy.deepcopy(AMP)
         policy["table"]["FSU"]["Q4"] = "3DF"
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            (root / "bod-26-04.json").write_text(json.dumps(BASE))
-            (root / "epss-amplifier.json").write_text(json.dumps(policy))
-            with self.assertRaisesRegex(ValueError, "cannot create a forensic 3DF"):
-                ev.load_policy(root)
+        with self.assertRaisesRegex(ValueError, "EPSS must not create 3DF"):
+            ev.apply_amp("FSU", "N", .90, policy)
 
     def test_report_shows_active_quartile_table(self):
         report = ev.evaluate({"matches": [synthetic_match()]},

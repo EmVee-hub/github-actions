@@ -15,30 +15,26 @@ from pathlib import Path
 CVE_PATTERN = re.compile(r"^CVE-\d{4}-\d{4,}$", re.IGNORECASE)
 
 
+# The official CISA BOD 26-04 decision table, copied unchanged from CERT/CC's
+# SSVC project (data/json/decision_tables/cisa/, commit bf3213b). Each mapping
+# row gives the outcome for one combination of these four decision points.
+BOD_TABLE_FILE = "cisa_bod_26_04_1_0_0.json"
+BOD_DECISION_POINTS = ("cisa:KEV:1.0.0", "cisa:PE:1.0.0", "ssvc:A:2.0.0", "ssvc:TI:1.0.0")
+BOD_OUTCOME = "cisa:BOD2604:1.0.0"
+EPSS_AMPLIFIER_FILE = "epss-amplifier.json"
+
+
 def load_policy(policy_dir: Path) -> tuple[dict, dict, dict]:
-    base = json.loads((policy_dir / "bod-26-04.json").read_text(encoding="utf-8"))
-    amp = json.loads((policy_dir / "epss-amplifier.json").read_text(encoding="utf-8"))
+    """The BOD table, our EPSS amplifier, and the BOD lookup
+    {(kev, pe, automatable, technical_impact): outcome}.
+    Both files are checked by tests/test_policy_files.py."""
+    bod_table = json.loads((policy_dir / BOD_TABLE_FILE).read_text(encoding="utf-8"))
+    amp = json.loads((policy_dir / EPSS_AMPLIFIER_FILE).read_text(encoding="utf-8"))
     mapping = {}
-    for row in base["rows"]:
-        key = (row["kev"], row["pe"], row["a"], row["ti"])
-        if key in mapping:
-            raise ValueError(f"Duplicate BOD combination: {key}")
-        mapping[key] = row["outcome"]
-    if len(mapping) != 16:
-        raise ValueError(f"Expected 16 BOD combinations, got {len(mapping)}")
-    if set(amp["table"]) != set(base["outcome_order"]):
-        raise ValueError("Amplifier outcomes differ from base outcomes")
-    for per_bin in amp["table"].values():
-        if set(per_bin) != {"Q1", "Q2", "Q3", "Q4"}:
-            raise ValueError("Each amplifier row must cover Q1..Q4")
-    # Fail closed on invalid policy configuration; the BOD table is authoritative.
-    allowed_outcomes = set(base["outcome_order"])
-    for base_outcome, per_bin in amp["table"].items():
-        for bin_name, value in per_bin.items():
-            if value not in allowed_outcomes:
-                raise ValueError(f"Invalid EPSS outcome {base_outcome}/{bin_name}: {value}")
-            if value == "3DF" and base_outcome != "3DF":
-                raise ValueError("EPSS cannot create a forensic 3DF disposition")
+    for row in bod_table["mapping"]:
+        decision_point_values = tuple(row[point] for point in BOD_DECISION_POINTS)
+        mapping[decision_point_values] = row[BOD_OUTCOME]
+    base = {"id": f"{bod_table['namespace']}:{bod_table['key']}:{bod_table['version']}"}
     return base, amp, mapping
 
 

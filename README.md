@@ -70,7 +70,7 @@ not a gate defined by CISA itself. Runtime assessments report final priority
 and VEX applicability but do not enforce deployments. This restores the
 original BOD-led behavior and removes the experimental 5%/10% probability policy.
 
-- The BOD table is a semantic copy of the 16 outcomes of `cisa:DT_BOD2604:1.0.0`, **not the original repository's schema**.
+- The BOD table is CERT/CC's official `cisa:DT_BOD2604:1.0.0` decision table, copied unchanged from the [SSVC project](https://github.com/CERTCC/SSVC/blob/bf3213bc0bd2bf3cf1329c9b48f72d7163a682b1/data/json/decision_tables/cisa/cisa_bod_26_04_1_0_0.json) into `policy/cisa_bod_26_04_1_0_0.json`. A test checks its sha256, so it can't drift from the upstream file.
 - `Automatable` uses the published CISA-ADP SSVC value when available; otherwise defaults to `Y`.
 - Technical Impact: prefer CISA-ADP SSVC; otherwise use the **local heuristic** `T` when CVSS v3 has both `C:H` and `I:H`, `P` for other known C/I, or conservative `T` if unavailable.
 - `KEV=Y` if Grype has nonempty `knownExploited`. If the ID maps to a CVE but no KEV annotation is present, `KEV=N` is **provisional** based on Grype's database, not independently validated against the live CISA catalog. If there is no CVE mapping, `KEV=UNKNOWN` and the action reports `REVIEW_REQUIRED`.
@@ -163,7 +163,9 @@ Do **not** upload live scan results into this public repository.
 The single active EPSS amplifier is the `table` in
 [`policy/epss-amplifier.json`](policy/epss-amplifier.json).
 Its Q1–Q4 thresholds use **EPSS percentile**, not EPSS probability.
-Both CI and runtime load that JSON at evaluation time. The BOD decision-table
-file `policy/bod-26-04.json` remains unchanged. The old probability override
+Both CI and runtime load that JSON at evaluation time. The BOD decision table
+`policy/cisa_bod_26_04_1_0_0.json` is CERT/CC's file, unchanged.
+`tests/test_policy_files.py` checks both files (16 BOD combinations, every
+outcome and quartile in the amplifier, no 3DF created by EPSS). The old probability override
 and alternate action switch are removed; review and update caller action SHA pins
 when changing this policy.

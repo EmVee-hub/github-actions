@@ -46,7 +46,7 @@ class PolicyTests(unittest.TestCase):
             ev.epss_bin(1.5)
 
     def test_kev_and_urgent_guards(self):
-        for base in BASE["outcome_order"]:
+        for base in ("FSU", "60D", "14D", "3D", "3DF"):
             for percentile in [0.1, 0.3, 0.6, 0.95, None]:
                 self.assertEqual(ev.apply_amp(base, "Y", percentile, AMP)[0], base)
         for base in ("3D", "3DF"):
