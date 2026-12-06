@@ -177,47 +177,41 @@ def make_decision(match: dict, exposure: str, mapping: dict, amp: dict,
 
 
 
-def suppression_reason(match: dict, vex: dict | None, image: str) -> str:
-    """Annotate Grype-ignored records only; never decide applicability here.
+def suppression_reason(match: dict, vex: dict | None) -> str:
+    """Why VEX suppressed a match, for the report only.
 
-    Accept an exact package product, or an exact image plus component identity.
-    This is display-only metadata for records already ignored by Grype VEX.
-    Ambiguous or unavailable explanations are explicit rather than guessed.
+    Grype has already decided that a VEX statement applies; its report only
+    says "vex" and the status. Here we show that statement's justification
+    and impact statement, found by the match's vulnerability ids (CVE / GHSA).
     """
     rules = match.get("appliedIgnoreRules") or []
-    if not any(r.get("namespace") == "vex" or r.get("vexStatus")
-               or "vex" in str(r.get("reason", "")).lower()
-               for r in rules if isinstance(r, dict)):
+    suppressed_by_vex = any(isinstance(rule, dict) and rule.get("namespace") == "vex" for rule in rules)
+    if not suppressed_by_vex:
         return "Not provided"
-    ids = {v.get("id") for v in [match.get("vulnerability") or {}]
-           + (match.get("relatedVulnerabilities") or [])}
-    purl = (match.get("artifact") or {}).get("purl")
+
+    match_ids = {(match.get("vulnerability") or {}).get("id")}
+    for related in match.get("relatedVulnerabilities") or []:
+        match_ids.add(related.get("id"))
+
     reasons = set()
     for statement in (vex or {}).get("statements", []):
-        vulnerability = statement.get("vulnerability") or {}
-        if not ({vulnerability.get("name"), vulnerability.get("@id")} - {None}) & ids:
-            continue
         if statement.get("status") not in ("not_affected", "fixed"):
             continue
-        for product in statement.get("products", []):
-            product_ids = (product.get("@id"), (product.get("identifiers") or {}).get("purl"))
-            package_match = bool(purl and purl in product_ids)
-            image_match = image in product_ids and bool(purl) and any(
-                purl in (c.get("@id"), (c.get("identifiers") or {}).get("purl"))
-                for c in product.get("subcomponents", []))
-            if not (package_match or image_match):
-                continue
-            justification = statement.get("justification")
-            impact = statement.get("impact_statement")
-            justification = justification.strip() if isinstance(justification, str) else ""
-            impact = impact.strip() if isinstance(impact, str) else ""
-            if justification and impact:
-                reasons.add("Justification: " + justification + "; Impact: " + impact)
-            elif justification or impact:
-                reasons.add(justification or impact)
+        vulnerability = statement.get("vulnerability") or {}
+        if vulnerability.get("name") not in match_ids and vulnerability.get("@id") not in match_ids:
+            continue
+        justification = str(statement.get("justification") or "").strip()
+        impact = str(statement.get("impact_statement") or "").strip()
+        if justification and impact:
+            reasons.add(f"Justification: {justification}; Impact: {impact}")
+        elif justification or impact:
+            reasons.add(justification or impact)
+
     if len(reasons) == 1:
         return reasons.pop()
-    return "Multiple VEX reasons; review source document" if reasons else "Not provided"
+    if reasons:
+        return "Multiple VEX reasons; review source document"
+    return "Not provided"
 
 
 def evaluate(data: dict, exposure: str, image: str, base: dict, amp: dict,
@@ -234,7 +228,7 @@ def evaluate(data: dict, exposure: str, image: str, base: dict, amp: dict,
         a = match.get("artifact") or {}
         ignored.append({"vulnerability_id": v.get("id"), "package": a.get("name"),
                         "applied_ignore_rules": match.get("appliedIgnoreRules", []),
-                        "reason": suppression_reason(match, vex, image)})
+                        "reason": suppression_reason(match, vex)})
     counts = Counter(f.get("final_outcome") or "INCOMPLETE" for f in findings)
     admission_counts = Counter(
         f.get("admission") or (
