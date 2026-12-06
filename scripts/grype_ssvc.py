@@ -36,7 +36,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from evaluate import select_cve
+from grype_match import select_cve
 
 # Which ssvc_handles rows we trust. The table holds SSVC assessments from
 # several organisations, not only CISA. Grype 0.122.1's DB on 2026-12-06:
