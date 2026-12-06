@@ -4,7 +4,8 @@ Subcommands, in the order actions/running-image-scan/run.sh calls them:
 
   list        kubectl get pods -> images.json: every running image digest,
               with the containers that use it
-  refs        images.json -> "<number><TAB><image>" lines for the scan loop
+  refs        images.json -> "<number><TAB><image><TAB><pod exposure>" lines
+              for the scan and evaluate loops
   registries  images.json -> one registry host per line, for docker login
   merge       every image's grype.json -> one file, so CISA-ADP SSVC is
               looked up once per CVE instead of once per image
@@ -100,7 +101,11 @@ def image_number(index: int) -> str:
 
 
 def image_refs(images_doc: dict) -> list[str]:
-    return [f"{image_number(n)}\t{image['image']}" for n, image in enumerate(images_doc["images"], start=1)]
+    lines = []
+    for n, image in enumerate(images_doc["images"], start=1):
+        pod_exposure = image.get("pod_exposure", "unknown")
+        lines.append(f"{image_number(n)}\t{image['image']}\t{pod_exposure}")
+    return lines
 
 
 def registries(images_doc: dict) -> list[str]:
@@ -124,14 +129,16 @@ def image_result(number: str, image: dict, scans_dir: Path) -> dict:
     if not decision_file.is_file():
         # Grype couldn't pull or scan it: unknown is never ALLOW.
         return {**result, "scan": "SCAN_FAILED", "admission": "REVIEW_REQUIRED",
+                "exposure": None, "exposure_source": None,
                 "admission_counts": {}, "vex_ignored_count": 0}
     decision = json.loads(decision_file.read_text(encoding="utf-8"))
     return {**result, "scan": "SCANNED", "admission": decision["admission"],
+            "exposure": decision.get("exposure"), "exposure_source": decision.get("exposure_source"),
             "admission_counts": decision.get("admission_counts", {}),
             "vex_ignored_count": decision.get("vex_ignored_count", 0)}
 
 
-def summarize(images_doc: dict, scans_dir: Path, exposure: str) -> dict:
+def summarize(images_doc: dict, scans_dir: Path) -> dict:
     results = [image_result(image_number(n), image, scans_dir)
                for n, image in enumerate(images_doc["images"], start=1)]
     unresolved = images_doc["unresolved_containers"]
@@ -153,7 +160,6 @@ def summarize(images_doc: dict, scans_dir: Path, exposure: str) -> dict:
         "scope": images_doc["scope"],
         "assessed_at": datetime.now(timezone.utc).isoformat(),
         "scanner": "grype",
-        "exposure_input": exposure,
         "admission": admission,
         "admission_reasons": reasons,
         "image_count": len(results),
@@ -170,15 +176,17 @@ def esc(text: str) -> str:
 def summary_markdown(report: dict) -> str:
     """Short report for the job summary: one row per image."""
     lines = [f"# Running images — {report['platform']} `{esc(report['cluster'])}`", "",
-             f"**Result: {report['admission']}** · {report['image_count']} running image(s), scanned with Grype · "
-             f"exposure `{report['exposure_input']}`", ""]
+             f"**Result: {report['admission']}** · {report['image_count']} running image(s), scanned with Grype", ""]
     lines += [f"- {esc(reason)}" for reason in report["admission_reasons"]]
-    lines += ["", "| Image | Result | Running in | BLOCK | REVIEW_REQUIRED | ALLOW | VEX-suppressed |",
-              "|---|---|---|---:|---:|---:|---:|"]
+    lines += ["", "| Image | Result | Exposure | Running in | BLOCK | REVIEW_REQUIRED | ALLOW | VEX-suppressed |",
+              "|---|---|---|---|---:|---:|---:|---:|"]
     for r in sorted(report["images"], key=lambda r: (-ADMISSION_ORDER.index(r["admission"]), r["image"])):
         counts = r["admission_counts"]
         result = r["admission"] if r["scan"] == "SCANNED" else f"{r['admission']} (scan failed)"
-        lines.append(f"| `{esc(r['image'])}` | **{result}** | {len(r['workloads'])} container(s) | "
+        exposure = "—"
+        if r.get("exposure"):
+            exposure = f"{r['exposure']} ({r['exposure_source']})"
+        lines.append(f"| `{esc(r['image'])}` | **{result}** | {exposure} | {len(r['workloads'])} container(s) | "
                      f"{counts.get('BLOCK', 0)} | {counts.get('REVIEW_REQUIRED', 0)} | "
                      f"{counts.get('ALLOW', 0)} | {r['vex_ignored_count']} |")
     if report["unresolved_containers"]:
@@ -232,7 +240,7 @@ def command_list(args: argparse.Namespace) -> None:
 
 
 def command_summarize(args: argparse.Namespace) -> None:
-    report = summarize(read_json(args.images), args.scans_dir, args.exposure)
+    report = summarize(read_json(args.images), args.scans_dir)
     write_json(args.output, report)
     args.summary.write_text(summary_markdown(report), encoding="utf-8")
     args.markdown.write_text(full_markdown(report, args.scans_dir), encoding="utf-8")
@@ -263,7 +271,6 @@ def main() -> None:
     summary = commands.add_parser("summarize")
     summary.add_argument("--images", type=Path, required=True)
     summary.add_argument("--scans-dir", type=Path, required=True)
-    summary.add_argument("--exposure", choices=("public", "internal", "unknown"), required=True)
     summary.add_argument("--output", type=Path, required=True)
     summary.add_argument("--summary", type=Path, required=True)
     summary.add_argument("--markdown", type=Path, required=True)

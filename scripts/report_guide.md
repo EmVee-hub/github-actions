@@ -8,7 +8,7 @@
 | Field | Meaning |
 |---|---|
 | KEV | Y = listed as known exploited in the available intelligence; N = absent from the scan database enrichment, subject to its freshness. |
-| PE | Public exposure. Y = public or conservatively assumed public when unknown; N = declared internal. |
+| PE | Public exposure, from the label `security.emvee.io/exposure` on the image or its pods. Y = labelled public, or no label (assumed public); N = labelled internal and nothing labelled public. |
 | Automatable | Y/N = exploitation can/cannot be automated according to SSVC or the recorded fallback. |
 | TI | P = Partial technical impact; T = Total. |
 | SSVC lookup | FOUND = CISA values from Grype's database; NO_SSVC = no CISA assessment, defaults used; INVALID_SSVC = unreadable values, review required. |

@@ -28,15 +28,16 @@ class EvaluateScanTests(unittest.TestCase):
             "INPUT_IMAGE": "test-image:latest",
             "VEX_FILE": str(EMPTY_VEX),
             "REPORT_DIR": str(self.report_dir),
-            "INPUT_EXPOSURE": "public",
             "GITHUB_OUTPUT": str(self.report_dir / "github-output"),
             "GITHUB_STEP_SUMMARY": str(self.report_dir / "step-summary.md"),
         }
 
-    def write_grype_report(self, version="0.122.1", matches=True):
+    def write_grype_report(self, version="0.122.1", matches=True, labels=None):
         report = json.loads(GRYPE_SAMPLE.read_text())
         if not matches:
             report["matches"] = []
+        if labels is not None:
+            report["source"] = {"type": "image", "target": {"labels": labels}}
         report["descriptor"] = {"name": "grype", "version": version}
         (self.report_dir / "grype.json").write_text(json.dumps(report))
 
@@ -120,6 +121,21 @@ class EvaluateScanTests(unittest.TestCase):
         decision = json.loads((self.report_dir / "decision.json").read_text())
         sources = {f["automatable_source"] for f in decision["findings"]}
         self.assertIn("CISA_SSVC_GRYPE_DB", sources)
+
+    def test_exposure_comes_from_the_image_label(self):
+        self.write_grype_report(labels={"security.emvee.io/exposure": "internal"})
+        code, stdout, _ = self.run_step()
+        self.assertEqual(code, evaluate_scan.EXIT_OK)
+        self.assertIn("Exposure: internal (IMAGE_LABEL", stdout)
+        decision = json.loads((self.report_dir / "decision.json").read_text())
+        self.assertEqual(decision["publicly_exposed"], "N")
+
+    def test_no_label_is_scored_as_public(self):
+        self.write_grype_report()
+        _, stdout, _ = self.run_step()
+        self.assertIn("Exposure: unknown (NO_LABEL_DEFAULT_PUBLIC", stdout)
+        decision = json.loads((self.report_dir / "decision.json").read_text())
+        self.assertEqual(decision["publicly_exposed"], "Y")
 
     def test_missing_input_is_an_error(self):
         self.write_grype_report()

@@ -49,6 +49,22 @@ class ListTests(unittest.TestCase):
                          ["shop/test-image-7d9f-a/app", "shop/test-image-7d9f-b/app"])
         self.assertNotIn("test-migrate", json.dumps(doc))  # Succeeded pod
 
+    def test_pod_exposure_label_most_exposed_wins(self):
+        images = {image["image"]: image for image in aks_images()["images"]}
+        self.assertEqual(images[TEST_IMAGE]["pod_exposure"], "public")    # one pod internal, one public
+        self.assertEqual(images[TEST_API]["pod_exposure"], "internal")
+        self.assertEqual(images[TEST_WORKER]["pod_exposure"], "unknown")  # no label
+        self.assertIn(f"{TEST_IMAGE}\tpublic", "\n".join(ri.image_refs(aks_images())))
+
+    def test_unlabelled_pod_is_not_covered_by_another_pods_internal(self):
+        pods = json.loads((FIX / "aks-pods.json").read_text())
+        for pod in pods["items"]:
+            if pod["metadata"]["name"] == "test-image-7d9f-b":
+                del pod["metadata"]["labels"]  # now: one pod internal, one unlabelled
+        doc = ri.list_images(pods, "AKS", "test-cluster", None, set())
+        images = {image["image"]: image for image in doc["images"]}
+        self.assertEqual(images[TEST_IMAGE]["pod_exposure"], "unknown")  # scored as public
+
     def test_container_without_digest_is_listed_separately(self):
         self.assertEqual([u["workload"] for u in aks_images()["unresolved_containers"]],
                          ["tools/test-debug-1/shell"])
@@ -89,7 +105,7 @@ class ListTests(unittest.TestCase):
 
     def test_refs_and_registries_for_the_bash_loops(self):
         doc = aks_images()
-        self.assertEqual(ri.image_refs(doc)[0], "001\t" + doc["images"][0]["image"])
+        self.assertEqual(ri.image_refs(doc)[0], "001\t" + doc["images"][0]["image"] + "\tunknown")
         self.assertEqual(ri.registries(doc), ["docker.io", ACR, "mcr.microsoft.com"])
         self.assertEqual(ri.image_refs({"images": []}), [])
 
@@ -140,18 +156,18 @@ class SummarizeTests(unittest.TestCase):
     def test_worst_image_wins(self):
         write_decision(self.scans, "001", "ALLOW", {"ALLOW": 1})
         write_decision(self.scans, "002", "BLOCK", {"BLOCK": 1})
-        report = ri.summarize(self.doc, self.scans, "public")
+        report = ri.summarize(self.doc, self.scans)
         self.assertEqual(report["admission"], "BLOCK")
         self.assertEqual(report["image_admission_counts"], {"ALLOW": 1, "BLOCK": 1})
 
     def test_clean_images_allow(self):
         write_decision(self.scans, "001", "ALLOW", {})
         write_decision(self.scans, "002", "ALLOW", {"ALLOW": 3})
-        self.assertEqual(ri.summarize(self.doc, self.scans, "public")["admission"], "ALLOW")
+        self.assertEqual(ri.summarize(self.doc, self.scans)["admission"], "ALLOW")
 
     def test_image_that_could_not_be_scanned_needs_review(self):
         write_decision(self.scans, "001", "ALLOW", {})
-        report = ri.summarize(self.doc, self.scans, "public")
+        report = ri.summarize(self.doc, self.scans)
         self.assertEqual(report["admission"], "REVIEW_REQUIRED")
         self.assertEqual(report["images"][1]["scan"], "SCAN_FAILED")
         self.assertIn("1 image(s) could not be scanned", report["admission_reasons"])
@@ -160,20 +176,20 @@ class SummarizeTests(unittest.TestCase):
         doc = aks_images({"kube-system", "monitoring", "jobs"})
         write_decision(self.scans, "001", "ALLOW", {})
         write_decision(self.scans, "002", "ALLOW", {})
-        report = ri.summarize(doc, self.scans, "public")
+        report = ri.summarize(doc, self.scans)
         self.assertEqual(report["admission"], "REVIEW_REQUIRED")
 
     def test_empty_cluster_needs_review(self):
         doc = {**self.doc, "images": [], "unresolved_containers": []}
-        self.assertEqual(ri.summarize(doc, self.scans, "public")["admission_reasons"], ["no running images found"])
+        self.assertEqual(ri.summarize(doc, self.scans)["admission_reasons"], ["no running images found"])
 
     def test_report_shows_where_each_image_runs(self):
         write_decision(self.scans, "001", "ALLOW", {})
         write_decision(self.scans, "002", "BLOCK", {"BLOCK": 2})
-        report = ri.summarize(self.doc, self.scans, "public")
+        report = ri.summarize(self.doc, self.scans)
         summary = ri.summary_markdown(report)
         full = ri.full_markdown(report, self.scans)
-        self.assertIn(f"| `{TEST_IMAGE}` | **BLOCK** | 2 container(s) | 2 |", summary)
+        self.assertIn(f"| `{TEST_IMAGE}` | **BLOCK** | — | 2 container(s) | 2 |", summary)
         self.assertLess(summary.index(TEST_IMAGE), summary.index(TEST_API))  # worst first
         self.assertIn("Running in: `shop/test-image-7d9f-a/app`, `shop/test-image-7d9f-b/app`", full)
         self.assertIn("# Grype report 002", full)

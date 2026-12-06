@@ -22,7 +22,7 @@ tests load this file without running main() and call run() themselves, with
 a small test database instead of Grype's.
 
 Inputs: environment variables set by action.yml (INPUT_IMAGE, INPUT_MODE,
-INPUT_EXPOSURE, INPUT_GRYPE_VERSION, and VEX_FILE / REPORT_DIR, the absolute
+INPUT_GRYPE_VERSION, and VEX_FILE / REPORT_DIR, the absolute
 paths prepare_scan.py resolved) and by GitHub (GITHUB_OUTPUT,
 GITHUB_STEP_SUMMARY).
 """
@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import bod_policy            # scripts/bod_policy.py: BOD 26-04 table + EPSS amplifier
+import exposure              # scripts/exposure.py: image exposure label
 import evaluate              # scripts/evaluate.py: scores every finding into decision.json
 import grype_ssvc            # scripts/grype_ssvc.py: CISA SSVC from Grype's database
 import report_markdown       # scripts/report_markdown.py: report.md
@@ -46,7 +47,7 @@ EXIT_NOT_ALLOWED = 3     # enforce mode and the admission is not ALLOW
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 POLICY_DIR = REPO_ROOT / "policy"
-DEFAULT_EXPOSURE = "unknown"
+NO_PODS = exposure.UNKNOWN
 DEFAULT_MODE = "shadow"
 DEFAULT_GRYPE_VERSION = "0.122.1"
 
@@ -61,7 +62,6 @@ class StepInputs:
     image: str
     vex_file: Path
     report_dir: Path
-    exposure: str
     mode: str
     grype_version: str
 
@@ -87,7 +87,6 @@ def read_inputs(env: dict) -> StepInputs:
         image=env["INPUT_IMAGE"],
         vex_file=Path(env["VEX_FILE"]),
         report_dir=Path(env["REPORT_DIR"]),
-        exposure=env_or_default(env, "INPUT_EXPOSURE", DEFAULT_EXPOSURE),
         mode=env_or_default(env, "INPUT_MODE", DEFAULT_MODE),
         grype_version=grype_version,
     )
@@ -142,7 +141,7 @@ def score_findings(grype_report: dict, enrichment: dict, inputs: StepInputs) -> 
 
     decision = evaluate.evaluate(
         grype_report,
-        inputs.exposure,
+        NO_PODS,  # CI scans a built image: only its own exposure label counts
         inputs.image,
         base_table,
         epss_amplifier,
@@ -192,6 +191,8 @@ def run(env: dict, grype_db: Path | None = None) -> int:
 
     decision = score_findings(grype_report, enrichment, inputs)
     admission = decision["admission"]  # ALLOW, BLOCK or REVIEW_REQUIRED
+    print(f"Exposure: {decision['exposure']} ({decision['exposure_source']}, "
+          f"label {exposure.EXPOSURE_LABEL}={decision['image_exposure_label']})")
     print(f"Admission decision: {admission} (mode={inputs.mode})")
 
     publish_results(admission, inputs.report_dir, env)

@@ -21,7 +21,6 @@ SUBSCRIPTION_ID="${INPUT_SUBSCRIPTION_ID:-}"
 REGION="${INPUT_REGION:-}"
 EXCLUDE_NAMESPACES="${INPUT_EXCLUDE_NAMESPACES:-}"
 VEX_PATH="${INPUT_VEX_PATH:-}"
-EXPOSURE="${INPUT_EXPOSURE:-unknown}"
 MODE="${INPUT_MODE:-shadow}"
 GRYPE_BIN="${GRYPE_BIN:-grype}"
 REQUIRED_GRYPE_VERSION="${INPUT_GRYPE_VERSION:-0.122.1}"
@@ -63,9 +62,6 @@ validate_inputs() {
   fi
   if [[ "$MODE" != shadow && "$MODE" != enforce ]]; then
     fail_input "mode must be shadow or enforce"
-  fi
-  if [[ "$EXPOSURE" != public && "$EXPOSURE" != internal && "$EXPOSURE" != unknown ]]; then
-    fail_input "exposure must be public, internal, or unknown"
   fi
   if [[ -z "$VEX_PATH" ]]; then
     fail_input "vex-path is required (a VEX file with no statements suppresses nothing)"
@@ -163,8 +159,8 @@ login_to_registries() {
 scan_images() {
   # One database update for the whole run; a failure fails the action.
   "$GRYPE_BIN" db update
-  local image_number image_ref scan_dir
-  while IFS=$'\t' read -r image_number image_ref; do
+  local image_number image_ref _pod_exposure scan_dir
+  while IFS=$'\t' read -r image_number image_ref _pod_exposure; do
     scan_dir="$REPORT_DIR/images/$image_number"
     mkdir -p "$scan_dir"
     echo "Scanning $image_ref"
@@ -201,10 +197,11 @@ fetch_ssvc_data() {
     --db "$grype_db"
 }
 
-# The same evaluator as grype-policy-scan, once per scanned image.
+# The same evaluator as grype-policy-scan, once per scanned image. The image's
+# own exposure label comes from its grype.json; the pods' label from images.json.
 evaluate_images() {
-  local image_number image_ref scan_dir
-  while IFS=$'\t' read -r image_number image_ref; do
+  local image_number image_ref pod_exposure scan_dir
+  while IFS=$'\t' read -r image_number image_ref pod_exposure; do
     scan_dir="$REPORT_DIR/images/$image_number"
     if [[ ! -f "$scan_dir/grype.json" ]]; then
       continue
@@ -215,7 +212,7 @@ evaluate_images() {
       --vex "$VEX_FILE" \
       --policy-dir "$ACTION_REPO_ROOT/policy" \
       --image "$image_ref" \
-      --exposure "$EXPOSURE" \
+      --pod-exposure "$pod_exposure" \
       --output "$scan_dir/decision.json" \
       --markdown "$scan_dir/report.md" > /dev/null
   done < <(python3 "$RUNNING_IMAGES" refs --images "$REPORT_DIR/images.json")
@@ -227,7 +224,6 @@ summarize_results() {
   python3 "$RUNNING_IMAGES" summarize \
     --images "$REPORT_DIR/images.json" \
     --scans-dir "$REPORT_DIR/images" \
-    --exposure "$EXPOSURE" \
     --output "$REPORT_DIR/decision.json" \
     --summary "$REPORT_DIR/summary.md" \
     --markdown "$REPORT_DIR/report.md"

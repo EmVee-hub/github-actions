@@ -84,19 +84,34 @@ class PolicyTests(unittest.TestCase):
         data = {"matches": [{"vulnerability": {"id": "CVE-2026-99999", "cvss": []},
                              "artifact": {"name": "nginx-demo", "version": "1.0"}}]}
         absent = ev.evaluate(data, "unknown", "cae-live:ci", BASE, AMP, MAPPING)
-        explicit = ev.evaluate(data, "public", "cae-live:ci", BASE, AMP, MAPPING)
-        self.assertEqual(absent["exposure_input"], "unknown")
+        pod_public = ev.evaluate(data, "public", "cae-live:ci", BASE, AMP, MAPPING)
+        self.assertEqual(absent["exposure"], "unknown")
         self.assertEqual(absent["publicly_exposed"], "Y")
-        self.assertEqual(absent["exposure_source"], "UNKNOWN_DEFAULT_PUBLIC")
-        self.assertEqual(explicit["exposure_input"], "public")
-        self.assertEqual(explicit["publicly_exposed"], "Y")
-        self.assertEqual(explicit["exposure_source"], "PROJECT_DECLARATION")
-        for report in (absent, explicit):
+        self.assertEqual(absent["exposure_source"], "NO_LABEL_DEFAULT_PUBLIC")
+        self.assertEqual(pod_public["exposure"], "public")
+        self.assertEqual(pod_public["publicly_exposed"], "Y")
+        self.assertEqual(pod_public["exposure_source"], "POD_LABEL")
+        for report in (absent, pod_public):
             self.assertEqual(report["findings"][0]["publicly_exposed"], "Y")
             self.assertEqual(report["admission"], "BLOCK")
-        self.assertEqual(absent["counts"], explicit["counts"])
-        self.assertIn("UNKNOWN_DEFAULT_PUBLIC", report_markdown.markdown_report(absent))
-        self.assertIn("PROJECT_DECLARATION", report_markdown.markdown_report(explicit))
+        self.assertEqual(absent["counts"], pod_public["counts"])
+        self.assertIn("NO_LABEL_DEFAULT_PUBLIC", report_markdown.markdown_report(absent))
+        self.assertIn("POD_LABEL", report_markdown.markdown_report(pod_public))
+
+    def test_image_label_from_grype_report_sets_exposure(self):
+        data = {"matches": [{"vulnerability": {"id": "CVE-2026-99999", "cvss": []},
+                             "artifact": {"name": "nginx-demo", "version": "1.0"}}],
+                "source": {"type": "image", "target": {
+                    "labels": {"security.emvee.io/exposure": "internal"}}}}
+        internal = ev.evaluate(data, "unknown", "test-image", BASE, AMP, MAPPING)
+        self.assertEqual(internal["exposure"], "internal")
+        self.assertEqual(internal["publicly_exposed"], "N")
+        self.assertEqual(internal["exposure_source"], "IMAGE_LABEL")
+        self.assertEqual(internal["findings"][0]["publicly_exposed"], "N")
+        # A pod labelled public overrides the image's "internal".
+        overridden = ev.evaluate(data, "public", "test-image", BASE, AMP, MAPPING)
+        self.assertEqual(overridden["publicly_exposed"], "Y")
+        self.assertEqual(overridden["exposure_source"], "POD_LABEL")
 
     def test_bad_report_fails_closed(self):
         with self.assertRaises(ValueError):

@@ -10,10 +10,6 @@ inputs:
   vex-path:
     description: Path to project-specific OpenVEX JSON file
     required: true
-  exposure:
-    description: 'public, internal, or unknown (unknown defaults to public)'
-    required: false
-    default: unknown
   mode:
     description: 'shadow (report only) or enforce (fail on BLOCK / REVIEW_REQUIRED)'
     required: false
@@ -49,7 +45,6 @@ runs:
       shell: bash
       env:
         INPUT_VEX_PATH: ${{ inputs.vex-path }}
-        INPUT_EXPOSURE: ${{ inputs.exposure }}
         INPUT_MODE: ${{ inputs.mode }}
         INPUT_GRYPE_VERSION: ${{ inputs.grype-version }}
         REPORT_DIR: ${{ inputs.report-directory }}
@@ -78,7 +73,6 @@ runs:
       shell: bash
       env:
         INPUT_IMAGE: ${{ inputs.image }}
-        INPUT_EXPOSURE: ${{ inputs.exposure }}
         INPUT_MODE: ${{ inputs.mode }}
         INPUT_GRYPE_VERSION: ${{ inputs.grype-version }}
         VEX_FILE: ${{ steps.prepare.outputs.vex_file }}

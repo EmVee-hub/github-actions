@@ -24,7 +24,6 @@ Parameters:
 |---|---|---|
 | `image` | Local image tag/reference | required |
 | `vex-path` | OpenVEX JSON path in caller repo | required |
-| `exposure` | `public` / `internal` / `unknown` | `unknown` => public |
 | `mode` | `shadow` / `enforce` | `shadow` |
 | `grype-version` | Exact Grype version scan-action installs; the scan fails if the report shows another version | `0.122.1` |
 | `report-directory` | Reports destination | `security-reports` |
@@ -40,6 +39,33 @@ Example caller step:
     image: my-app:ci-${{ github.sha }}
     vex-path: vex/openvex.json
 ```
+
+### Declaring exposure: an image label
+
+BOD 26-04 asks whether an image is **publicly exposed** (PE). There is no
+workflow input for it, because one run may build several images. Each image
+says it in its own Dockerfile:
+
+```dockerfile
+LABEL security.emvee.io/exposure="public"     # or "internal"
+```
+
+Grype copies image labels into its report (`source.target.labels`), so both
+actions read it from there. `running-image-scan` also reads the same label on
+the pods (`metadata.labels`) in your Kubernetes manifests.
+
+- Worst case wins. If the image or any pod running it says `public`, it is
+  public.
+- A pod without the label falls back to the image's label. If the image has
+  no label either, that pod counts as unknown, scored as **public**, even when
+  other pods say `internal`.
+- So an image is `internal` only when its own label says so, or every pod
+  running it says so, and nothing says `public`.
+- No label, or a value other than `public` / `internal` (case matters), means
+  unknown, which is scored as **public**.
+- `decision.json` and the report show the result and where it came from:
+  `IMAGE_LABEL`, `POD_LABEL` or `NO_LABEL_DEFAULT_PUBLIC`.
+- Nothing checks the label against real networking (see the limits below).
 
 ### What the action does
 
@@ -75,7 +101,7 @@ original BOD-led behavior and removes the experimental 5%/10% probability policy
 - Technical Impact: prefer CISA-ADP SSVC; otherwise use the **local heuristic** `T` when CVSS v3 has both `C:H` and `I:H`, `P` for other known C/I, or conservative `T` if unavailable.
 - `KEV=Y` if Grype has nonempty `knownExploited`. If the ID maps to a CVE but no KEV annotation is present, `KEV=N` is **provisional** based on Grype's database, not independently validated against the live CISA catalog. If there is no CVE mapping, `KEV=UNKNOWN` and the action reports `REVIEW_REQUIRED`.
 - Missing EPSS uses the documented neutral Q2 quartile; it does **not** automatically replace a BOD deadline with FSU.
-- This uses policy evaluation only; it does **not** validate that an exposure declaration matches actual networking.
+- This uses policy evaluation only; it does **not** validate that an exposure label (`security.emvee.io/exposure`) matches actual networking, e.g. an `internal` image behind a public Ingress.
 - OpenVEX statements must be reviewed before being accepted; the sanity check doesn't validate signatures, scope or whether technical justifications are true.
 - An unknown CISA SSVC value in Grype's DB produces `REVIEW_REQUIRED`, and a missing DB or SSVC table fails the scan, not a silent fallback. No CISA assessment uses the documented defaults. VEX attestation verification, exposure inventory and production digest promotion remain gaps before enforcement.
 - A `3DF` finding requires incident/forensic follow-up. A blocked CI candidate alone is not proof of existing compromise.
@@ -125,6 +151,7 @@ All step logic is Python in [`scripts/`](scripts/), one job per file:
 | `evaluate_scan.py` | grype-policy-scan step 3: SSVC, scoring, outputs, job summary, enforce |
 | `grype_ssvc.py` | CISA SSVC values from Grype's database |
 | `evaluate.py` | builds `decision.json` for one image (also the command running-image-scan runs per image) |
+| `exposure.py` | is the image public? reads the `security.emvee.io/exposure` image and pod labels |
 | `grype_match.py` | reads one Grype match: CVE, KEV, EPSS, CVSS impact guess, VEX reason |
 | `bod_policy.py` | BOD 26-04 outcome, EPSS amplifier and guards, CI gate per finding |
 | `report_markdown.py` | `report.md`; its fixed text is in `report_guide.md` |
@@ -145,7 +172,6 @@ python3 scripts/evaluate.py \
   --input tests/fixtures/grype-sample.json \
   --policy-dir policy \
   --image demo:build-1 \
-  --exposure public \
   --output /tmp/decision.json \
   --markdown /tmp/report.md
 ```

@@ -6,7 +6,10 @@
       "metadata": {
         "name": "test-image-7d9f-a",
         "namespace": "shop",
-        "uid": "uid-test-image-7d9f-a"
+        "uid": "uid-test-image-7d9f-a",
+        "labels": {
+          "security.emvee.io/exposure": "internal"
+        }
       },
       "spec": {
         "containers": [
@@ -36,7 +39,10 @@
       "metadata": {
         "name": "test-image-7d9f-b",
         "namespace": "shop",
-        "uid": "uid-test-image-7d9f-b"
+        "uid": "uid-test-image-7d9f-b",
+        "labels": {
+          "security.emvee.io/exposure": "public"
+        }
       },
       "spec": {
         "containers": [
@@ -96,7 +102,10 @@
       "metadata": {
         "name": "test-api-6f4d",
         "namespace": "shop",
-        "uid": "uid-test-api-6f4d"
+        "uid": "uid-test-api-6f4d",
+        "labels": {
+          "security.emvee.io/exposure": "internal"
+        }
       },
       "spec": {
         "containers": [
